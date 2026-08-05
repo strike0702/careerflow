@@ -10,7 +10,7 @@ interface StatusBadgeProps {
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
   return (
-    <Badge className={cn('border-transparent font-medium', APPLICATION_STATUS_COLORS[status], className)}>
+    <Badge className={cn('font-medium', APPLICATION_STATUS_COLORS[status], className)}>
       {APPLICATION_STATUS_LABELS[status]}
     </Badge>
   )

@@ -7,6 +7,7 @@ import com.careerflow.applicationservice.offer.model.Offer;
 import com.careerflow.common.observability.CorrelationIdConstants;
 import com.careerflow.events.DomainEventEnvelope;
 import com.careerflow.events.EventObjectMappers;
+import com.careerflow.events.OutboxEventStatus;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.MDC;

@@ -23,6 +23,7 @@ graph TB
         KC[Keycloak<br/>:8080]
         PG[(PostgreSQL<br/>:5432)]
         KF[Kafka<br/>:9092]
+        RD[(Redis<br/>:6379)]
     end
 
     subgraph Backend["Backend (Gradle Monorepo)"]
@@ -32,6 +33,7 @@ graph TB
         RS[Resume Service<br/>:8082]
         IS[Interview Service<br/>:8084]
         NS[Notification Service<br/>:8085]
+        CS[Copilot Service<br/>:8087]
     end
 
     Client -->|OAuth2 token| KC
@@ -40,6 +42,7 @@ graph TB
     GW --> AS
     GW --> RS
     GW --> IS
+    GW --> CS
     US -->|careerflow_user| PG
     AS -->|careerflow_application| PG
     RS -->|careerflow_resume| PG
@@ -49,6 +52,8 @@ graph TB
     RS -->|outbox publish| KF
     IS -->|outbox publish| KF
     KF -->|consume| NS
+    CS -->|careerflow_copilot| PG
+    CS -->|guardrail state| RD
     KC -->|keycloak_db| PG
 ```
 
@@ -63,6 +68,7 @@ Each service owns a bounded context and its database. Services do not share tabl
 | **User Service** | User records synced from Keycloak; candidate profiles (target roles, salary range, skills) | Job applications, offers, interviews |
 | **Application Service** | Job applications, embedded referral info, offers, activity log, dashboard metrics, domain event outbox | User email, name, profile details |
 | **Notification Service** | Consumes application domain events; idempotent processing; stub notifications | Applications, user profiles, email delivery (deferred) |
+| **Copilot Service** | AI chat/voice orchestration; tool-calling against existing APIs; conversation history | Business domain data (uses Feign + user JWT) |
 | **API Gateway** | Path-based routing, JWT passthrough | Business logic, authentication |
 
 ### Application Service internal structure
@@ -79,6 +85,24 @@ application-service/
 ```
 
 JPA entities do **not** use bidirectional relationships. `Offer` and `Activity` store `applicationId` and are loaded via separate repository queries.
+
+### Copilot guardrail state (Redis)
+
+Copilot-service stores **ephemeral guardrail state** in Redis (not PostgreSQL). See [ADR-013](./decisions/ADR-013-redis-distributed-copilot-guardrails.md).
+
+| Store | Key pattern | Purpose |
+|-------|-------------|---------|
+| Rate limiter | `copilot:rl:{jwt.sub}` | Per-user sliding window (default 8 chat req/min) |
+| Idempotency | `copilot:idem:{userId}:{tool}:{key}` | Write-tool duplicate suppression |
+| Confirmation | `copilot:confirm:{token}` | Human-in-the-loop write approval tokens |
+| Action session | `copilot:action-session:v3:{userId}:{conversationId}` | Multi-turn write slot filling; local date/time slots (ADR-017, ADR-018) |
+| LLM quota (RPM) | `copilot:llm:{provider}:rpm` | Application-wide upstream LLM calls/min |
+| LLM quota (RPD) | `copilot:llm:{provider}:rpd:{yyyyMMdd}` | Application-wide daily LLM call budget |
+| LLM cooldown | `copilot:llm:{provider}:cooldown` | Cluster-wide backoff after provider 429 |
+
+See also [ADR-014](./decisions/ADR-014-application-level-llm-quota-governance.md) for LLM quota enforcement at the provider boundary.
+
+Configuration: `careerflow.copilot.guardrails.store` (`redis` default, `memory` for tests). Redis connection: `REDIS_HOST` / `REDIS_PORT` (defaults `localhost:6379`).
 
 ---
 
@@ -121,6 +145,7 @@ See [ADR-007](./decisions/ADR-007-correlation-id-via-x-request-id.md).
 | application-service | `/api/v1/applications/**` | `localhost:8083` |
 | resume-service | `/api/v1/resumes/**` | `localhost:8082` (planned) |
 | interview-service | `/api/v1/interviews/**` | `localhost:8084` (planned) |
+| copilot-service | `/api/v1/copilot/**` | `localhost:8087` |
 
 ---
 
@@ -176,6 +201,19 @@ Key points:
 ### Frontend profile completion nudge
 
 After login, the dashboard may show a dismissible **Complete your profile** banner when the candidate profile has no target role or no skill yet. Users can dismiss the banner (stored per user in `localStorage`) or follow the link to `/profile`. The dashboard and rest of the app remain accessible regardless of profile completeness — no route gate is enforced. This is client-side only; no new backend endpoint or schema was introduced.
+
+### Frontend Copilot dock
+
+The authenticated shell (`AppLayout`) mounts a right-rail **Copilot dock** on desktop (`lg+`) and a Sheet + FAB on smaller viewports. See [ADR-015](./decisions/ADR-015-copilot-session-scoping-and-dock-layout.md).
+
+| Concern | Behavior |
+|---------|----------|
+| Active chat session | `sessionStorage` pointer keyed by JWT `sub`; 60-minute idle TTL |
+| Persisted history | PostgreSQL via copilot-service; browsable on `/copilot` |
+| Dock width | User-resizable (320–640px); persisted in `localStorage` |
+| Dock visibility | Fully closable; toggle in header or `Cmd/Ctrl + /`; open state persisted |
+
+Conversation rows are never deleted by session expiry — only the tab-local pointer is cleared.
 
 ### Token claims used
 
@@ -242,6 +280,7 @@ PostgreSQL :5432
 ├── careerflow_resume      → Planned
 ├── careerflow_interview   → Planned
 ├── careerflow_notification → Notification Service (Flyway)
+├── careerflow_copilot      → Copilot Service (Flyway)
 └── keycloak_db            → Keycloak
 ```
 
@@ -267,7 +306,7 @@ Flyway migrations: `V1__create_users.sql`, `V2__create_candidate_profiles.sql`
 
 **Synchronous:** No inter-service HTTP calls are implemented.
 
-- Application Service dashboard computes `activeInterviews` from application status (`INTERVIEWING`), not from Interview Service.
+- Application Service dashboard computes `activeInterviews` from application status (`INTERVIEW`), not from Interview Service.
 - No OpenFeign clients exist in the codebase.
 
 **Asynchronous (Phase 5):** Application Service publishes domain events to Kafka via a **transactional outbox**. Notification Service consumes events and logs stub notifications (email/in-app deferred).

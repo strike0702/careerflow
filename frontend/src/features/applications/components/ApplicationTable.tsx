@@ -26,15 +26,15 @@ export function ApplicationTable({ applications, isLoading }: ApplicationTablePr
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-sm">
       <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="border-b bg-muted/50">
+        <thead className="border-b border-border bg-muted/80">
           <tr>
-            <th className="px-4 py-3 font-medium">Company</th>
-            <th className="px-4 py-3 font-medium">Title</th>
-            <th className="px-4 py-3 font-medium">Status</th>
-            <th className="px-4 py-3 font-medium">Applied</th>
-            <th className="px-4 py-3 font-medium">Created</th>
+            <th className="px-4 py-3 font-medium text-muted-foreground">Company</th>
+            <th className="px-4 py-3 font-medium text-muted-foreground">Title</th>
+            <th className="px-4 py-3 font-medium text-muted-foreground">Status</th>
+            <th className="px-4 py-3 font-medium text-muted-foreground">Applied</th>
+            <th className="px-4 py-3 font-medium text-muted-foreground">Created</th>
           </tr>
         </thead>
         <tbody>

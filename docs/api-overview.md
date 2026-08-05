@@ -33,6 +33,7 @@ grant_type=password&client_id=careerflow-api-gateway&username=candidate@careerfl
 | `/api/v1/applications/**` | Application Service `:8083` | Implemented |
 | `/api/v1/resumes/**` | Resume Service `:8082` | Implemented |
 | `/api/v1/interviews/**` | Interview Service `:8084` | Implemented |
+| `/api/v1/copilot/**` | Copilot Service `:8087` | Implemented |
 
 Actuator (no auth required):
 
@@ -230,7 +231,7 @@ Validation errors return RFC 7807 `ProblemDetail` with field messages.
 | `size` | int | Page size (default 20) |
 | `sort` | string | Spring Data sort (e.g. `createdAt,desc`) |
 
-**Example:** `GET /api/v1/applications?status=INTERVIEWING&company=Google&page=0&size=20`
+**Example:** `GET /api/v1/applications?status=INTERVIEW&company=Google&page=0&size=20`
 
 **Response `200 OK`:** Spring Data `Page` JSON:
 
@@ -241,7 +242,7 @@ Validation errors return RFC 7807 `ProblemDetail` with field messages.
       "id": "c1f729db-6014-4fb5-9fb9-dcbca9c00424",
       "companyName": "Google",
       "jobTitle": "Senior Software Engineer",
-      "status": "INTERVIEWING",
+      "status": "INTERVIEW",
       "applicationDate": "2026-06-01",
       "createdAt": "2026-06-18T10:10:00Z"
     }
@@ -282,7 +283,7 @@ Validation errors return RFC 7807 `ProblemDetail` with field messages.
     "location": "Remote",
     "jobUrl": "https://stripe.com/jobs/staff-backend-129481",
     "source": "REFERRAL",
-    "status": "INTERVIEWING",
+    "status": "INTERVIEW",
     "applicationDate": "2026-06-18",
     "notes": "Referred by a former coworker.",
     "referralInfo": {
@@ -313,7 +314,7 @@ Validation errors return RFC 7807 `ProblemDetail` with field messages.
       "id": "a181fa3a-231a-4d14-8789-9a2c3d4e5f1b",
       "applicationId": "c1f729db-6014-4fb5-9fb9-dcbca9c00424",
       "type": "STATUS_CHANGED",
-      "description": "Status changed from APPLIED to INTERVIEWING for Stripe - Staff Backend Engineer",
+      "description": "Status changed from APPLIED to INTERVIEW for Stripe - Staff Backend Engineer",
       "createdAt": "2026-06-18T11:00:00Z"
     }
   ]
@@ -339,7 +340,7 @@ Validation errors return RFC 7807 `ProblemDetail` with field messages.
 
 ```json
 {
-  "status": "INTERVIEWING"
+  "status": "INTERVIEW"
 }
 ```
 
@@ -413,7 +414,7 @@ Validation errors return RFC 7807 `ProblemDetail` with field messages.
     "id": "a181fa3a-231a-4d14-8789-9a2c3d4e5f1b",
     "applicationId": "c1f729db-6014-4fb5-9fb9-dcbca9c00424",
     "type": "STATUS_CHANGED",
-    "description": "Status changed from APPLIED to INTERVIEWING for Stripe - Staff Backend Engineer",
+    "description": "Status changed from APPLIED to INTERVIEW for Stripe - Staff Backend Engineer",
     "createdAt": "2026-06-18T11:00:00Z"
   }
 ]
@@ -445,7 +446,7 @@ Validation errors return RFC 7807 `ProblemDetail` with field messages.
   "applicationsByStatus": {
     "WISHLIST": 4,
     "APPLIED": 10,
-    "INTERVIEWING": 3,
+    "INTERVIEW": 3,
     "OFFERED": 2,
     "REJECTED": 5
   }
@@ -454,10 +455,10 @@ Validation errors return RFC 7807 `ProblemDetail` with field messages.
 
 | Field | Definition |
 |-------|------------|
-| `activeInterviews` | Count where status = `INTERVIEWING` |
+| `activeInterviews` | Count where status = `INTERVIEW` |
 | `offersReceived` | Count where status = `OFFERED` |
 | `rejections` | Count where status = `REJECTED` |
-| `responseRate` | `(count in ASSESSMENT, INTERVIEWING, OFFERED, HIRED, REJECTED) / (total - WISHLIST) × 100` |
+| `responseRate` | `(count in ASSESSMENT, INTERVIEW, OFFERED, HIRED, REJECTED) / (total - WISHLIST) × 100` |
 | `applicationsByStatus` | Map of status → count (statuses with zero count may be omitted) |
 
 Metrics are computed via DB aggregation queries, not by loading all rows into memory.
@@ -474,7 +475,7 @@ Metrics are computed via DB aggregation queries, not by loading all rows into me
 
 ### ApplicationStatus
 
-`WISHLIST`, `APPLIED`, `ASSESSMENT`, `INTERVIEWING`, `OFFERED`, `HIRED`, `REJECTED`, `WITHDRAWN`
+`WISHLIST`, `APPLIED`, `ASSESSMENT`, `INTERVIEW`, `OFFERED`, `HIRED`, `REJECTED`, `WITHDRAWN`
 
 ### ApplicationSource
 
@@ -489,6 +490,86 @@ Metrics are computed via DB aggregation queries, not by loading all rows into me
 ### OfferStatus
 
 `PENDING`, `ACCEPTED`, `REJECTED`, `NEGOTIATING`, `EXPIRED`
+
+---
+
+## Copilot Service
+
+Base path: `/api/v1/copilot`
+
+Authentication: Valid JWT required. The copilot executes tools using the caller's JWT against existing services.
+
+### POST /api/v1/copilot/conversations
+
+Creates a conversation for the authenticated user. The optional `title` defaults to `"New conversation"`; the frontend typically creates conversations lazily on the first chat message and the title is replaced with that message (truncated to 60 characters) when the first user message is persisted.
+
+**Response `201 Created`:**
+
+```json
+{
+  "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "title": "New conversation",
+  "createdAt": "2026-07-23T10:00:00Z",
+  "updatedAt": "2026-07-23T10:00:00Z"
+}
+```
+
+### GET /api/v1/copilot/conversations
+
+Lists conversations for the authenticated user (paginated).
+
+### GET /api/v1/copilot/conversations/{id}
+
+Returns conversation metadata and message history. Cross-user access returns **404**.
+
+### POST /api/v1/copilot/chat
+
+SSE streaming chat endpoint. Request:
+
+```json
+{
+  "conversationId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "message": "Show my dashboard metrics",
+  "confirmationToken": null,
+  "idempotencyKey": "optional-for-writes"
+}
+```
+
+**Response:** `text/event-stream` with events `token`, `tool_call`, `confirmation_required`, `tool_result`, `message`, `error`, `done`.
+
+For write tools, the stream emits `confirmation_required` with a `confirmationToken`. Send a follow-up request with the token (and no `message`) to execute after user approval.
+
+### POST /api/v1/copilot/stt
+
+Speech-to-text for voice input. Accepts `multipart/form-data` with part name `audio` (WebM/Opus, OGG, or MP4 from `MediaRecorder`).
+
+**Response `200 OK`:**
+
+```json
+{
+  "text": "Move my Stripe application to interviewing",
+  "durationMs": 842
+}
+```
+
+Errors use the same `{ "message", "category" }` shape as copilot LLM failures (`VALIDATION`, `PROVIDER_RATE_LIMIT`, `PROVIDER_AUTH`, `NETWORK`, etc.). Rate limiting shares the copilot per-user limit with chat.
+
+The frontend fills the chat composer with `text`; the user sends manually via `POST /chat`. See [ADR-020](./decisions/ADR-020-server-side-speech-to-text.md).
+
+**Frontend session model (dock):**
+
+The dock does not auto-restore arbitrary old conversations from `localStorage`. It keeps a tab-scoped pointer in `sessionStorage` (`copilot.session:{jwt.sub}`) with a 60-minute idle TTL. Reload within TTL rehydrates via `GET /conversations/{id}`; new tab, browser restart, or idle expiry opens an empty chat. All conversations remain listed on the full Copilot page (`GET /conversations`). See [ADR-015](./decisions/ADR-015-copilot-session-scoping-and-dock-layout.md).
+
+**LLM configuration:**
+
+| Env var | Purpose |
+|---------|---------|
+| `GEMINI_API_KEY` | Gemini chat provider (OpenAI-compatible API) |
+| `GROQ_API_KEY` | Groq chat provider **and** Whisper STT (required for voice even when chat uses Gemini) |
+| `COPILOT_LLM_PROVIDER` | Chat LLM: `gemini` (default) or `groq` |
+| `GROQ_STT_MODEL` | Whisper model (default `whisper-large-v3-turbo`) |
+| `COPILOT_STT_ENABLED` | Enable/disable STT endpoint (default `true`) |
+| `COPILOT_STT_LANGUAGE` | Whisper language hint (default `en`) |
 
 ---
 
@@ -533,5 +614,7 @@ The section below lists core requests. Resume and Interview collections are also
 | Update Candidate Profile | `PUT /api/v1/users/me/profile` |
 | Create Resume | `POST /api/v1/resumes` |
 | List Resumes | `GET /api/v1/resumes` |
+| Create Conversation | `POST /api/v1/copilot/conversations` |
+| Copilot Chat (SSE) | `POST /api/v1/copilot/chat` |
 
 Use `{{applicationId}}` variable in Bruno for ID-based requests after creating an application.

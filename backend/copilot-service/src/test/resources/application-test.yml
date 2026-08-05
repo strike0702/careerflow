@@ -1,0 +1,48 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+  datasource:
+    url: jdbc:h2:mem:copilot_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  flyway:
+    enabled: false
+
+careerflow:
+  copilot:
+    llm:
+      provider: gemini
+    guardrails:
+      store: memory
+    tools:
+      routing:
+        embedding:
+          enabled: false
+    gemini:
+      base-url: http://localhost:9999
+      model: gemini-2.0-flash
+    groq:
+      base-url: http://localhost:9999
+      model: llama-3.3-70b-versatile
+    stt:
+      enabled: true
+      base-url: http://localhost:9999
+      model: whisper-large-v3-turbo
+  clients:
+    user-service:
+      url: http://localhost:8081
+    application-service:
+      url: http://localhost:8083
+    resume-service:
+      url: http://localhost:8082
+    interview-service:
+      url: http://localhost:8084
+
+GEMINI_API_KEY: test-key
+GROQ_API_KEY: test-key

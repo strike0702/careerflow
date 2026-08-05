@@ -87,5 +87,19 @@ services:
     networks:
       - careerflow-network
 
+  redis:
+    image: redis:7-alpine
+    container_name: careerflow-redis
+    command: redis-server --appendonly no
+    ports:
+      - "6379:6379"
+    networks:
+      - careerflow-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
 volumes:
   postgres_data:

@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: http://localhost:8083/api/v1/applications?status=INTERVIEWING&company=Google&page=0&size=20
+  url: http://localhost:8083/api/v1/applications?status=INTERVIEW&company=Google&page=0&size=20
   auth: inherit
 
 settings:

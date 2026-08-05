@@ -21,6 +21,8 @@ target/
 # Environment variables
 .env
 .env.*
+# ...but keep committable templates
+!.env.example
 
 # OS files
 .DS_Store

@@ -13,17 +13,19 @@ import type {
   InterviewStatus,
   UpsertRetrospectiveRequest,
 } from '@/types/interview'
+import { invalidateInterviewDomainQueries } from '@/lib/domainQueryInvalidation'
+import { interviewKeys } from '@/lib/queryKeys'
 
 export function useInterviewStats() {
   return useQuery({
-    queryKey: ['interview-stats'],
+    queryKey: interviewKeys.stats,
     queryFn: fetchInterviewStats,
   })
 }
 
 export function useInterviews(params: InterviewListParams) {
   return useQuery({
-    queryKey: ['interviews', params],
+    queryKey: interviewKeys.list(params),
     queryFn: () => fetchInterviews(params),
   })
 }
@@ -32,12 +34,7 @@ export function useInterviewMutations(applicationId?: string) {
   const queryClient = useQueryClient()
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ['interviews'] })
-    void queryClient.invalidateQueries({ queryKey: ['interview-stats'] })
-    void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-    if (applicationId) {
-      void queryClient.invalidateQueries({ queryKey: ['interviews', { applicationId }] })
-    }
+    invalidateInterviewDomainQueries(queryClient, applicationId)
   }
 
   const createMutation = useMutation({

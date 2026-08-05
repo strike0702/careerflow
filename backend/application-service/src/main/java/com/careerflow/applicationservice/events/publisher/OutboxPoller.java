@@ -2,7 +2,7 @@ package com.careerflow.applicationservice.events.publisher;
 
 import com.careerflow.applicationservice.events.outbox.OutboxEvent;
 import com.careerflow.applicationservice.events.outbox.OutboxEventRepository;
-import com.careerflow.applicationservice.events.outbox.OutboxEventStatus;
+import com.careerflow.events.OutboxEventStatus;
 import com.careerflow.events.CorrelationIdKafkaHelper;
 import com.careerflow.events.EventObjectMappers;
 import com.fasterxml.jackson.databind.JsonNode;

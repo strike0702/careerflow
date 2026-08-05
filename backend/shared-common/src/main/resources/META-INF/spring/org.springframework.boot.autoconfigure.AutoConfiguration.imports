@@ -1,2 +1,4 @@
 com.careerflow.common.observability.ObservabilityAutoConfiguration
 com.careerflow.common.exception.ExceptionAutoConfiguration
+com.careerflow.common.feign.FeignLoggingAutoConfiguration
+com.careerflow.common.feign.FeignAuthAutoConfiguration

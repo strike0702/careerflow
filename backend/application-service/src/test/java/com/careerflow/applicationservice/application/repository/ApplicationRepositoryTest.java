@@ -28,13 +28,13 @@ class ApplicationRepositoryTest extends AbstractIntegrationTest {
 
     @Test
     void findByUserIdAndStatusAndCompanyNameContainingIgnoreCase_filtersResults() {
-        Application google = createApplication("user-a", "Google", ApplicationStatus.INTERVIEWING);
+        Application google = createApplication("user-a", "Google", ApplicationStatus.INTERVIEW);
         createApplication("user-a", "Amazon", ApplicationStatus.APPLIED);
-        createApplication("user-b", "Google", ApplicationStatus.INTERVIEWING);
+        createApplication("user-b", "Google", ApplicationStatus.INTERVIEW);
 
         Page<Application> results = applicationRepository.findByUserIdAndStatusAndCompanyNameContainingIgnoreCase(
             "user-a",
-            ApplicationStatus.INTERVIEWING,
+            ApplicationStatus.INTERVIEW,
             "goog",
             PageRequest.of(0, 20)
         );

@@ -1,5 +1,6 @@
 package com.careerflow.resumeservice.shared.security;
 
+import com.careerflow.common.security.SecurityConstants;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
@@ -27,12 +28,7 @@ public class SecurityConfig {
         http
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(
-                    "/actuator/health",
-                    "/actuator/health/**",
-                    "/actuator/info",
-                    "/actuator/prometheus"
-                ).permitAll()
+                .requestMatchers(SecurityConstants.ACTUATOR_PERMIT_PATHS).permitAll()
                 .anyRequest().authenticated()
             )
             .oauth2ResourceServer(oauth -> oauth
@@ -52,16 +48,16 @@ public class SecurityConfig {
         @Override
         @SuppressWarnings("unchecked")
         public Collection<GrantedAuthority> convert(Jwt jwt) {
-            Map<String, Object> realmAccess = jwt.getClaim("realm_access");
+            Map<String, Object> realmAccess = jwt.getClaim(SecurityConstants.REALM_ACCESS_CLAIM);
             if (realmAccess == null || realmAccess.isEmpty()) {
                 return List.of();
             }
-            List<String> roles = (List<String>) realmAccess.get("roles");
+            List<String> roles = (List<String>) realmAccess.get(SecurityConstants.ROLES_CLAIM);
             if (roles == null) {
                 return List.of();
             }
             return roles.stream()
-                .map(role -> "ROLE_" + role)
+                .map(role -> SecurityConstants.ROLE_PREFIX + role)
                 .map(SimpleGrantedAuthority::new)
                 .collect(Collectors.toList());
         }

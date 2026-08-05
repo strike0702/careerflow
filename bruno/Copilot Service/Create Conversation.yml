@@ -1,0 +1,21 @@
+info:
+  name: Create Conversation
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:9000/api/v1/copilot/conversations
+  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Bruno test conversation"
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

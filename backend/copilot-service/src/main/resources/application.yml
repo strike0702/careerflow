@@ -1,0 +1,160 @@
+server:
+  port: ${SERVER_PORT:8087}
+
+spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  application:
+    name: copilot-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 200ms
+  cloud:
+    openfeign:
+      httpclient:
+        hc5:
+          enabled: true
+  config:
+    # Loads local secrets (API keys) from a git-ignored `.env` file in the
+    # service working directory. Optional, so CI / containers that inject real
+    # environment variables are unaffected. OS env vars take precedence.
+    import: optional:file:./.env[.properties]
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/careerflow_copilot}
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:password}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/careerflow-realm/protocol/openid-connect/certs}
+  ai:
+    openai:
+      api-key: ${GEMINI_API_KEY:${GROQ_API_KEY:}}
+      base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+      chat:
+        options:
+          model: ${GEMINI_MODEL:gemini-2.0-flash}
+    retry:
+      max-attempts: 1
+
+careerflow:
+  feign:
+    logging:
+      enabled: true
+  copilot:
+    llm:
+      provider: ${COPILOT_LLM_PROVIDER:groq}
+    stt:
+      enabled: ${COPILOT_STT_ENABLED:true}
+      base-url: ${GROQ_BASE_URL:https://api.groq.com/openai}
+      model: ${GROQ_STT_MODEL:whisper-large-v3-turbo}
+      language: ${COPILOT_STT_LANGUAGE:en}
+      max-file-bytes: 10485760
+      connect-timeout: 5s
+      read-timeout: 30s
+    agent:
+      max-tool-iterations: 1
+      max-tools-per-request: 4
+      confirmation-ttl-seconds: 300
+    tools:
+      routing:
+        enabled: true
+        max-tools: 10
+        min-confidence: 0.35
+        low-confidence: 0.20
+        min-candidates: 3
+        stickiness-turns: 3
+        embedding:
+          enabled: true
+    rate-limit:
+      requests-per-minute: 16
+    guardrails:
+      store: ${COPILOT_GUARDRAIL_STORE:redis}
+    gemini:
+      base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+      model: ${GEMINI_MODEL:gemini-2.0-flash}
+      quota:
+        enabled: true
+        requests-per-minute: 12
+        requests-per-day: 180
+        max-wait: 2s
+    groq:
+      base-url: ${GROQ_BASE_URL:https://api.groq.com/openai}
+      model: ${GROQ_MODEL:llama-3.3-70b-versatile}
+      quota:
+        enabled: true
+        requests-per-minute: 30
+        requests-per-day: 1000
+        max-wait: 2s
+  clients:
+    user-service:
+      url: ${USER_SERVICE_URL:http://localhost:8081}
+    application-service:
+      url: ${APPLICATION_SERVICE_URL:http://localhost:8083}
+    resume-service:
+      url: ${RESUME_SERVICE_URL:http://localhost:8082}
+    interview-service:
+      url: ${INTERVIEW_SERVICE_URL:http://localhost:8084}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  level:
+    org.springframework.security: INFO
+    org.hibernate.SQL: WARN
+    org.springframework.ai.retry: ERROR
+    # Uncomment for full LLM request payloads (system prompt, history, tool schemas):
+    # com.careerflow.copilotservice.llm: DEBUG
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      llmProvider:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 30s
+        ignoreExceptions:
+          - com.careerflow.copilotservice.llm.CopilotLlmException
+  retry:
+    instances:
+      llmProvider:
+        maxAttempts: 1
+        waitDuration: 500ms

@@ -7,10 +7,11 @@ import {
   updateResume,
 } from '@/features/resumes/api/resumesApi'
 import type { CreateResumeRequest, UpdateResumeRequest } from '@/types/resume'
+import { resumeKeys } from '@/lib/queryKeys'
 
 export function useResumes() {
   return useQuery({
-    queryKey: ['resumes'],
+    queryKey: resumeKeys.all,
     queryFn: fetchResumes,
   })
 }
@@ -18,7 +19,7 @@ export function useResumes() {
 export function useResumeMutations() {
   const queryClient = useQueryClient()
 
-  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['resumes'] })
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: resumeKeys.all })
 
   const createMutation = useMutation({
     mutationFn: createResume,

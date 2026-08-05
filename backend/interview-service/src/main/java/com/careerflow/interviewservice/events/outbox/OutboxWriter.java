@@ -3,6 +3,7 @@ package com.careerflow.interviewservice.events.outbox;
 import com.careerflow.common.observability.CorrelationIdConstants;
 import com.careerflow.events.DomainEventEnvelope;
 import com.careerflow.events.EventObjectMappers;
+import com.careerflow.events.OutboxEventStatus;
 import com.careerflow.interviewservice.events.mapping.InterviewEventMapper;
 import com.careerflow.interviewservice.interview.model.Interview;
 import com.fasterxml.jackson.core.JsonProcessingException;

@@ -1,5 +1,6 @@
 package com.careerflow.resumeservice.events.outbox;
 
+import com.careerflow.events.OutboxEventStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

@@ -1,5 +1,5 @@
-import { Briefcase, FileText, LayoutDashboard, Menu, Moon, Sun, User } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Briefcase, Bot, FileText, LayoutDashboard, Menu, Moon, Sun, User } from 'lucide-react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useTheme } from 'next-themes'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -7,11 +7,14 @@ import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/paths'
 import { UserMenu } from '@/components/layout/UserMenu'
+import { CopilotDock } from '@/features/copilot/components/CopilotDock'
+import { useCopilotDockLayout } from '@/features/copilot/hooks/useCopilotDockLayout'
 
 const navItems = [
   { to: ROUTES.dashboard, label: 'Dashboard', icon: LayoutDashboard },
   { to: ROUTES.applications, label: 'Applications', icon: Briefcase },
   { to: ROUTES.resumes, label: 'Resumes', icon: FileText },
+  { to: ROUTES.copilot, label: 'Copilot', icon: Bot },
   { to: ROUTES.profile, label: 'Profile', icon: User },
 ]
 
@@ -28,8 +31,8 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             cn(
               'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
               isActive
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                ? 'border-r-2 border-sidebar-primary bg-sidebar-accent font-semibold text-sidebar-accent-foreground'
+                : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
             )
           }
         >
@@ -59,10 +62,13 @@ function ThemeToggle() {
 
 export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const location = useLocation()
+  const dockLayout = useCopilotDockLayout()
+  const isCopilotPage = location.pathname === ROUTES.copilot
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <aside className="hidden w-64 shrink-0 border-r bg-sidebar md:flex md:flex-col">
+    <div className="flex h-screen overflow-hidden bg-background">
+      <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar shadow-sm md:flex md:flex-col">
         <div className="flex h-16 items-center px-6">
           <span className="text-lg font-bold tracking-tight">CareerFlow</span>
         </div>
@@ -78,7 +84,7 @@ export function AppLayout() {
             aria-label="Close navigation"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative flex h-full w-64 flex-col border-r bg-sidebar shadow-xl">
+          <aside className="relative flex h-full w-64 flex-col border-r border-sidebar-border bg-sidebar shadow-xl">
             <div className="flex h-16 items-center px-6">
               <span className="text-lg font-bold tracking-tight">CareerFlow</span>
             </div>
@@ -88,8 +94,8 @@ export function AppLayout() {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b px-4 md:px-6">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-card px-4 md:px-6">
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"
@@ -103,14 +109,29 @@ export function AppLayout() {
             <span className="text-sm font-medium text-muted-foreground md:hidden">CareerFlow</span>
           </div>
           <div className="flex items-center gap-2">
+            {!isCopilotPage && (
+              <Button
+                ref={dockLayout.toggleButtonRef}
+                variant="ghost"
+                size="icon"
+                className={cn('hidden lg:inline-flex', dockLayout.open && 'text-primary')}
+                onClick={dockLayout.toggle}
+                aria-expanded={dockLayout.open}
+                aria-controls="copilot-dock"
+                aria-label={dockLayout.open ? 'Close copilot' : 'Open copilot'}
+              >
+                <Bot className="h-5 w-5" />
+              </Button>
+            )}
             <ThemeToggle />
             <UserMenu />
           </div>
         </header>
-        <main className="flex-1 overflow-auto p-4 md:p-6">
+        <main className="min-h-0 flex-1 overflow-auto p-4 md:p-6">
           <Outlet />
         </main>
       </div>
+      <CopilotDock {...dockLayout} />
     </div>
   )
 }

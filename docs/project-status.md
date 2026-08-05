@@ -38,7 +38,7 @@ Clients authenticate with Keycloak, call the API Gateway with a JWT, and each do
 
 | Area | Status |
 |------|--------|
-| Infrastructure (Docker Compose, PostgreSQL, Keycloak, Kafka) | **Completed** |
+| Infrastructure (Docker Compose, PostgreSQL, Keycloak, Kafka, Redis) | **Completed** |
 | API Gateway (path routing) | **Completed** |
 | User Service (profile + JWT sync) | **Completed** (with known gaps — see limitations) |
 | Application Service (applications, offers, activities, dashboard) | **Completed** |
@@ -47,7 +47,7 @@ Clients authenticate with Keycloak, call the API Gateway with a JWT, and each do
 | Shared observability module | **Completed** |
 | Frontend (React SPA) | **Completed** |
 | Notification Service (event consumer stub) | **Completed** |
-| CI/CD | **Planned** |
+| **Copilot Service** | **Completed** |
 | Event-driven architecture (Kafka) | **Completed** |
 
 ---
@@ -132,6 +132,20 @@ Clients authenticate with Keycloak, call the API Gateway with a JWT, and each do
 - Frontend: Resumes page, Interviews tab on application detail, dashboard merges interview stats
 - ADR-010, ADR-011
 
+### Phase 7 — AI Copilot ✅
+
+- Copilot Service (`:8087`): SSE chat, conversation persistence, tool-calling agent
+- LLM providers: Gemini (default) and Groq (OpenAI-compatible), switchable via `COPILOT_LLM_PROVIDER`
+- Tool executor calls existing services via OpenFeign with user JWT (no direct DB access)
+- Write tools require human confirmation; idempotency keys on mutations
+- Clarification gate for incomplete write-tool args with multi-turn pending state; relaxed LLM-facing required fields for partial tool calls
+- Tool-call history replay for valid Groq/OpenAI synthesis after read tools
+- Re-plan synthesis reuse and blank-stream recovery (ADR-019): skips redundant fourth LLM call; non-streaming retry before contextual fallback
+- Distributed guardrail state in Redis (rate limits, idempotency, confirmation tokens) with in-memory fallback
+- Application-level LLM quota (RPM + RPD) enforced at provider boundary with cluster-wide cooldown on upstream 429
+- Frontend: Copilot page, resizable/closable dock, Groq Whisper voice input (MediaRecorder → `/stt` → composer → chat)
+- ADR-012, ADR-013, ADR-014, ADR-015, ADR-019, ADR-020
+
 ---
 
 ## Service Responsibilities
@@ -143,6 +157,7 @@ Clients authenticate with Keycloak, call the API Gateway with a JWT, and each do
 | **Application Service** | 8083 | `careerflow_application` | Applications, offers, activities, outbox events |
 | **Notification Service** | 8085 | `careerflow_notification` | Event consumption, idempotency, stub notifications |
 | **Resume Service** | 8082 | `careerflow_resume` | Resume versions, storage metadata, parse status |
+| **Copilot Service** | 8087 | `careerflow_copilot` + Redis | Conversations, messages, AI orchestration, tool registry, guardrail state |
 | **Interview Service** | 8084 | `careerflow_interview` | Interview rounds, retrospectives |
 
 **Ownership rule:** Application Service stores only `userId` (JWT subject). It does not store email, username, or name.
@@ -203,6 +218,25 @@ See [api-overview.md](./api-overview.md) for request/response schemas.
 
 Application create accepts optional `resumeId` (validated via Feign).
 
+### Copilot Service — Implemented
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/v1/copilot/conversations` | Create conversation |
+| GET | `/api/v1/copilot/conversations` | List conversations (paginated) |
+| GET | `/api/v1/copilot/conversations/{id}` | Conversation detail + messages |
+| POST | `/api/v1/copilot/chat` | SSE chat stream (`text/event-stream`) |
+
+Chat SSE events: `token`, `tool_call`, `confirmation_required`, `tool_result`, `message`, `error`, `done`.
+
+Write tools require client confirmation via `confirmationToken` in a follow-up chat request.
+
+Multi-turn write actions use backend-owned **ActionSession** state (ADR-017): declarative slot specs, deterministic slot ladder, session-pinned routing, prose-clarification interception, and capability-denial retry. Temporal args use split local date/time slots with a single UTC conversion at tool execution (ADR-018). Redis key: `copilot:action-session:v3:{userId}:{conversationId}`.
+
+Copilot agent packages: `agent.session`, `agent.slots`, `agent.temporal` (`TemporalSlotCodec`, decomposer/composer, sanity guard).
+
+Environment: `GEMINI_API_KEY` (default provider) or `GROQ_API_KEY` with `COPILOT_LLM_PROVIDER=groq`.
+
 ---
 
 ## Infrastructure Components
@@ -222,6 +256,7 @@ Application create accepts optional `resumeId` (validated via Feign).
 - `careerflow_application`
 - `careerflow_interview`
 - `careerflow_notification`
+- `careerflow_copilot`
 - `keycloak_db`
 
 ---
@@ -278,6 +313,7 @@ Referral data is embedded in the `applications` table (not a separate `referrals
 | application-service | 8 tests | **Passing** |
 | resume-service | 2 tests (security) | **Passing** |
 | interview-service | 2 tests (security) | **Passing** |
+| copilot-service | 90+ tests | **Passing** |
 | user-service | 7 tests (repository, service, security) | **Passing** (H2 in-memory, `test` profile) |
 | api-gateway | None | **Not implemented** |
 
@@ -286,7 +322,7 @@ Critical security tests: cross-user application access returns 404; unauthentica
 Run tests:
 
 ```bash
-cd backend && ./gradlew :application-service:test :user-service:test :resume-service:test :interview-service:test
+cd backend && ./gradlew :application-service:test :user-service:test :resume-service:test :interview-service:test :copilot-service:test
 ```
 
 ---
@@ -336,4 +372,4 @@ See [roadmap.md](./roadmap.md) for the full plan.
 
 | Phase | Focus |
 |-------|-------|
-| **Phase 7** | Deployment (CI/CD, cloud, monitoring) |
+| **Phase 8** | Deployment (CI/CD, cloud, monitoring) |

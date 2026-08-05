@@ -16,8 +16,9 @@ CareerFlow/
 │   ├── application-service/    # Port 8083
 │   ├── resume-service/         # Port 8082
 │   ├── interview-service/      # Port 8084
-│   └── notification-service/   # Port 8085
-├── infrastructure/             # Docker Compose (PostgreSQL + Keycloak + Kafka)
+│   ├── notification-service/   # Port 8085
+│   └── copilot-service/        # Port 8087
+├── infrastructure/             # Docker Compose (PostgreSQL + Keycloak + Kafka + Redis)
 ├── frontend/                   # React SPA (Vite, port 5173)
 ├── bruno/                      # API test collection
 └── docs/
@@ -56,6 +57,12 @@ All services support externalized configuration via environment variables:
 | `RESUME_SERVICE_URI` | api-gateway | `http://localhost:8082` |
 | `INTERVIEW_SERVICE_URI` | api-gateway | `http://localhost:8084` |
 | `KAFKA_BOOTSTRAP_SERVERS` | application-service, notification-service | `localhost:9092` |
+| `REDIS_HOST` | copilot-service | `localhost` |
+| `REDIS_PORT` | copilot-service | `6379` |
+| `COPILOT_GUARDRAIL_STORE` | copilot-service | `redis` (`memory` for tests) |
+| `GROQ_STT_MODEL` | copilot-service | `whisper-large-v3-turbo` |
+| `COPILOT_STT_ENABLED` | copilot-service | `true` |
+| `COPILOT_STT_LANGUAGE` | copilot-service | `en` |
 
 Example — run user-service against a custom database:
 
@@ -114,7 +121,13 @@ cd backend && ./gradlew clean build
 Run tests:
 
 ```bash
-./gradlew :application-service:test :user-service:test :resume-service:test :interview-service:test :notification-service:test
+./gradlew :application-service:test :user-service:test :resume-service:test :interview-service:test :notification-service:test :copilot-service:test
+```
+
+Copilot Redis integration tests (requires Docker):
+
+```bash
+./gradlew :copilot-service:redisTest
 ```
 
 ---
@@ -131,11 +144,13 @@ cd infrastructure && docker compose up -d
 |-----------|-----|
 | Kafka broker | `localhost:9092` |
 | Kafka UI | `http://localhost:8086` |
+| Redis | `localhost:6379` (copilot guardrail state) |
 
 **Existing Postgres volume:** if `careerflow_notification` DB missing, create manually:
 
 ```bash
 docker exec -it careerflow-postgres psql -U postgres -c "CREATE DATABASE careerflow_notification;"
+docker exec -it careerflow-postgres psql -U postgres -c "CREATE DATABASE careerflow_copilot;"
 ```
 
 **Verify event flow:** create application via API, check notification-service logs for `action=would_notify`. Kafka UI shows messages on `careerflow.application.events`.
@@ -183,10 +198,28 @@ Environment variables (`frontend/.env.development`):
 
 **Full stack startup order:**
 
-1. `cd infrastructure && docker compose up -d`
-2. Start backend services (gateway, user-service, application-service, notification-service)
-3. `cd frontend && npm run dev`
-4. Open `http://localhost:5173` and sign in via Keycloak
+1. `cd infrastructure && docker compose up -d` (includes Redis for copilot-service)
+2. Start backend services (gateway, user-service, application-service, resume-service, interview-service, notification-service, copilot-service)
+3. Provide the copilot API keys: `cd backend/copilot-service && cp .env.example .env`, then fill in `GEMINI_API_KEY` for chat (or set `COPILOT_LLM_PROVIDER=groq` and `GROQ_API_KEY`). **Voice input always requires `GROQ_API_KEY`** even when chat uses Gemini. The `.env` file is git-ignored and loaded automatically on `bootRun`. Exported OS environment variables still take precedence.
+
+**Copilot Redis:** guardrail state (rate limits, idempotency, confirmation tokens) defaults to Redis. Ensure `careerflow-redis` is running (`docker compose up -d redis`). Set `COPILOT_GUARDRAIL_STORE=memory` only for isolated testing without Redis.
+
+Copilot limits (free-tier friendly defaults in `application.yml`). All limits below apply **per chat turn** (one `POST /chat` request, or one confirm request) unless noted.
+
+| Setting | Default | Scope | Purpose |
+|---------|---------|-------|---------|
+| `careerflow.copilot.rate-limit.requests-per-minute` | `8` | Per user | Fairness cap on chat HTTP requests |
+| `careerflow.copilot.groq.quota.requests-per-minute` | `30` | Application (org) | Shared Groq upstream RPM budget (matches Groq free tier) |
+| `careerflow.copilot.groq.quota.requests-per-day` | `1000` | Application (org) | Shared Groq daily budget (matches Groq free tier) |
+| `careerflow.copilot.groq.quota.max-wait` | `2s` | Per LLM call | Bounded wait for a quota slot before rejecting |
+| `careerflow.copilot.agent.max-tools-per-request` | `3` | Per chat turn | At most three downstream tool calls |
+| `resilience4j.retry.instances.llmProvider.maxAttempts` | `1` | Per LLM call | No automatic LLM retries |
+
+Each chat turn uses at most **three upstream LLM calls** on write flows (plan → optional re-plan → synthesize). Read-only turns use at most two. The application-level quota counts **each LLM call**, not each user message — so one user message can consume 2–3 org quota slots.
+
+**Note:** `careerflow.copilot.agent.max-tool-iterations` exists in config but is unused; the orchestrator hardcodes up to two planning rounds.
+4. `cd frontend && npm run dev`
+5. Open `http://localhost:5173` and sign in via Keycloak
 
 ---
 
@@ -195,6 +228,26 @@ Environment variables (`frontend/.env.development`):
 ### Token / JWKS errors
 
 Ensure Keycloak is reachable at `http://localhost:8080` and `KEYCLOAK_JWK_SET_URI` matches your realm.
+
+### Copilot errors
+
+| Message / symptom | Likely cause | Fix |
+|---|---|---|
+| Rate limit reached | Copilot (8/min) or Groq/Gemini quota | Wait and retry; reduce chat frequency |
+| Synthesis throttled after tool run | Org LLM quota/circuit open on final summary step | Turn still completes with a short fallback message; data changes are kept |
+| "High traffic" fallback after read tools | Re-plan answer discarded and synthesis stream returned zero content (common with Groq gpt-oss) | Fixed in ADR-019: re-plan content reused; blank stream retried non-streaming before fallback — restart `copilot-service` |
+| Copilot write tools fail with 503 | Redis not running | `docker compose up -d redis` in `infrastructure/` |
+| LLM API key missing or invalid | Wrong or missing key for active provider | Set `COPILOT_LLM_PROVIDER=groq` + `GROQ_API_KEY` (or Gemini equivalents) in `backend/copilot-service/.env`, restart service |
+| Tool call failed | Model returned invalid tool args | Rephrase request; for status changes mention company name |
+| Confirm dialog shown but status unchanged | Write not confirmed | Click **Confirm** in the copilot dialog |
+| Raw `<function=...>` text in chat | Fixed in latest copilot-service — restart backend | Pull latest and restart `copilot-service` |
+
+Provider switch requires restart:
+
+```env
+COPILOT_LLM_PROVIDER=groq
+GROQ_API_KEY=your-key
+```
 
 ### Schema validation failures
 

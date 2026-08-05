@@ -4,7 +4,7 @@ import com.careerflow.events.CorrelationIdKafkaHelper;
 import com.careerflow.events.EventObjectMappers;
 import com.careerflow.interviewservice.events.outbox.OutboxEvent;
 import com.careerflow.interviewservice.events.outbox.OutboxEventRepository;
-import com.careerflow.interviewservice.events.outbox.OutboxEventStatus;
+import com.careerflow.events.OutboxEventStatus;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.Counter;

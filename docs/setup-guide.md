@@ -123,6 +123,8 @@ cd infrastructure
 # 2. Spin up PostgreSQL and Keycloak in background
 docker compose up -d
 
+# Redis is included for copilot-service guardrail state (rate limits, idempotency, confirmation tokens)
+
 # 3. Verify containers are running healthy
 docker compose ps
 ```

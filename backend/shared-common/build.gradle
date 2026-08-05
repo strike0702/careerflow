@@ -6,13 +6,17 @@ plugins {
 dependencyManagement {
     imports {
         mavenBom 'org.springframework.boot:spring-boot-dependencies:3.3.0'
+        mavenBom 'org.springframework.cloud:spring-cloud-dependencies:2023.0.1'
     }
 }
 
 dependencies {
     implementation 'org.springframework.boot:spring-boot-autoconfigure'
+    compileOnly 'io.github.openfeign:feign-core'
     implementation 'net.logstash.logback:logstash-logback-encoder:7.4'
     compileOnly 'org.springframework.boot:spring-boot-starter-web'
+    compileOnly 'org.springframework.security:spring-security-core'
+    compileOnly 'org.springframework.security:spring-security-oauth2-jose'
     annotationProcessor 'org.springframework.boot:spring-boot-autoconfigure-processor'
 }
 

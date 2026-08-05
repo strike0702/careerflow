@@ -15,7 +15,7 @@ const applicationStatuses = [
   'WISHLIST',
   'APPLIED',
   'ASSESSMENT',
-  'INTERVIEWING',
+  'INTERVIEW',
   'OFFERED',
   'HIRED',
   'REJECTED',

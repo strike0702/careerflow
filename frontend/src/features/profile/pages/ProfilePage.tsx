@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ProfileForm } from '@/features/profile/components/ProfileForm'
 import { useProfile, useProfileMutation } from '@/features/profile/hooks/useProfile'
 import { getMutationErrorMessage } from '@/features/applications/hooks/useApplications'
-import { useAuth } from '@/features/auth/AuthProvider'
+import { useAuth } from '@/features/auth/auth-context'
 import type { ProfileUpdateRequest } from '@/types/user'
 
 export function ProfilePage() {

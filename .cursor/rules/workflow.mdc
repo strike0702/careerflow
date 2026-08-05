@@ -10,9 +10,9 @@ For every feature:
 3. Produce an implementation plan.
 4. Wait for approval when architecture changes.
 5. Implement only the approved scope.
-6. Build the affected modules.
+6. Build the affected modules (Gradle: run from `backend/` with `required_permissions: ["all"]` and `GRADLE_USER_HOME="$HOME/.gradle"` — see `backend.mdc`).
 7. Fix compilation issues.
-8. Run tests.
+8. Run tests (same Gradle invocation rules as step 6).
 9. Review for security and quality.
 10. Update documentation.
 11. Suggest a Conventional Commit.

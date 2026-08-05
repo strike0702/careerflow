@@ -4,7 +4,7 @@ public enum ApplicationStatus {
     WISHLIST,
     APPLIED,
     ASSESSMENT,
-    INTERVIEWING,
+    INTERVIEW,
     OFFERED,
     HIRED,
     REJECTED,

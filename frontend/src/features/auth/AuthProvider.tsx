@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { AuthContext, type AuthContextValue, type AuthState } from '@/features/auth/auth-context'
 import { fetchCurrentUser } from '@/features/auth/api/userApi'
-import type { User } from '@/types/user'
 import {
   getUserDisplayName,
   initKeycloak,
@@ -10,20 +10,7 @@ import {
   logout,
   register,
 } from '@/services/keycloak'
-
-type AuthState = 'initializing' | 'authenticated' | 'unauthenticated'
-
-interface AuthContextValue {
-  authState: AuthState
-  isAuthenticated: boolean
-  user: User | undefined
-  displayName: string
-  login: () => Promise<void>
-  register: () => Promise<void>
-  logout: () => Promise<void>
-}
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined)
+import { userKeys } from '@/lib/queryKeys'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [authState, setAuthState] = useState<AuthState>('initializing')
@@ -58,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const { data: user } = useQuery({
-    queryKey: ['user', 'me'],
+    queryKey: userKeys.me,
     queryFn: fetchCurrentUser,
     enabled: authState === 'authenticated',
     staleTime: 5 * 60_000,
@@ -92,10 +79,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-export function useAuth() {
-  const context = useContext(AuthContext)
-  if (!context) {
-    throw new Error('useAuth must be used within AuthProvider')
-  }
-  return context
-}
+export { useAuth } from '@/features/auth/auth-context'

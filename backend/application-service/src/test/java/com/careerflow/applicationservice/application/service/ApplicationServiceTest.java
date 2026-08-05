@@ -9,7 +9,7 @@ import com.careerflow.applicationservice.application.model.Application;
 import com.careerflow.applicationservice.application.model.ApplicationSource;
 import com.careerflow.applicationservice.application.model.ApplicationStatus;
 import com.careerflow.applicationservice.events.outbox.OutboxEventRepository;
-import com.careerflow.applicationservice.events.outbox.OutboxEventStatus;
+import com.careerflow.events.OutboxEventStatus;
 import com.careerflow.applicationservice.application.repository.ApplicationRepository;
 import com.careerflow.applicationservice.shared.client.ResumeClient;
 import com.careerflow.events.EventTypes;
@@ -91,10 +91,10 @@ class ApplicationServiceTest extends AbstractIntegrationTest {
             )
         );
 
-        applicationService.updateStatus("user-a", application.getId(), ApplicationStatus.INTERVIEWING);
+        applicationService.updateStatus("user-a", application.getId(), ApplicationStatus.INTERVIEW);
 
         assertThat(applicationRepository.findById(application.getId()).orElseThrow().getStatus())
-            .isEqualTo(ApplicationStatus.INTERVIEWING);
+            .isEqualTo(ApplicationStatus.INTERVIEW);
         assertThat(activityRepository.findAll()).hasSize(2);
         assertThat(outboxEventRepository.findAll()).hasSize(2);
         assertThat(outboxEventRepository.findAll().stream()
@@ -149,7 +149,7 @@ class ApplicationServiceTest extends AbstractIntegrationTest {
                 null,
                 null,
                 ApplicationSource.LINKEDIN,
-                ApplicationStatus.INTERVIEWING,
+                ApplicationStatus.INTERVIEW,
                 null,
                 null,
                 null,
@@ -179,7 +179,7 @@ class ApplicationServiceTest extends AbstractIntegrationTest {
         assertThat(dashboard.rejections()).isEqualTo(1);
         assertThat(dashboard.applicationsByStatus()).containsKeys(
             ApplicationStatus.WISHLIST,
-            ApplicationStatus.INTERVIEWING,
+            ApplicationStatus.INTERVIEW,
             ApplicationStatus.REJECTED
         );
     }

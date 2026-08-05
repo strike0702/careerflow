@@ -5,7 +5,7 @@ export type ApplicationStatus =
   | 'WISHLIST'
   | 'APPLIED'
   | 'ASSESSMENT'
-  | 'INTERVIEWING'
+  | 'INTERVIEW'
   | 'OFFERED'
   | 'HIRED'
   | 'REJECTED'

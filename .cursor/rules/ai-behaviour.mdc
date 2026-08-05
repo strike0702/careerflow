@@ -34,3 +34,16 @@ When implementation is complete:
 - Suggest a concise Conventional Commit message.
 
 Prefer explicit explanations over hidden assumptions.
+
+When producing an implementation plan (Plan mode or approved architecture work), include:
+
+- Scope and authority: replace vs extend, frozen public contracts (HTTP, SSE, DB, events)
+- Exact new file paths and package layout
+- Conventions by reference to backend.mdc, frontend.mdc, careerflow-principles.mdc
+- Ordered todos with a build/test gate command after each milestone
+- Checkable acceptance criteria per milestone
+- Anti-patterns to reject (especially known failure modes)
+- Documentation obligations (ADR, project-status.md) per documentation.mdc
+- A commit plan of small logical commits
+
+If the plan omits a decision the implementing agent needs, stop and ask rather than guessing.

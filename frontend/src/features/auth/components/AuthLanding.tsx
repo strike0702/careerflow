@@ -1,6 +1,6 @@
 import { Briefcase } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useAuth } from '@/features/auth/AuthProvider'
+import { useAuth } from '@/features/auth/auth-context'
 
 export function AuthLanding() {
   const { login, register } = useAuth()

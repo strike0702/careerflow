@@ -48,6 +48,11 @@ export function logout(): Promise<void> {
   })
 }
 
+export function getUserSubject(): string | undefined {
+  const parsed = keycloak.tokenParsed as { sub?: string } | undefined
+  return parsed?.sub
+}
+
 export function getUserDisplayName(): string {
   const parsed = keycloak.tokenParsed as
     | { given_name?: string; family_name?: string; preferred_username?: string; email?: string }

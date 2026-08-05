@@ -3,6 +3,7 @@ package com.careerflow.resumeservice.events.outbox;
 import com.careerflow.common.observability.CorrelationIdConstants;
 import com.careerflow.events.DomainEventEnvelope;
 import com.careerflow.events.EventObjectMappers;
+import com.careerflow.events.OutboxEventStatus;
 import com.careerflow.resumeservice.events.mapping.ResumeEventMapper;
 import com.careerflow.resumeservice.resume.model.Resume;
 import com.fasterxml.jackson.core.JsonProcessingException;

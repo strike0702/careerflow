@@ -11,7 +11,7 @@ http:
     type: json
     data: |-
       {
-        "status": "INTERVIEWING"
+        "status": "INTERVIEW"
       }
 
 settings:

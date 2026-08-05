@@ -71,7 +71,7 @@ Stub consumer logs would-notify messages. No public REST API, no email/SMS.
 
 ### Interview Service
 
-**Why deferred:** Dashboard currently derives `activeInterviews` from application status (`INTERVIEWING`), not from scheduled interview rounds.
+**Why deferred:** Dashboard currently derives `activeInterviews` from application status (`INTERVIEW`), not from scheduled interview rounds.
 
 **Benefits:**
 
@@ -158,6 +158,27 @@ Stub consumer logs would-notify messages. No public REST API, no email/SMS.
 - Less confusion for reviewers
 
 **Suggested phase:** Resolved — use [api-overview.md](./api-overview.md) as the API reference (`api-contracts.md` removed)
+
+---
+
+### Copilot In-Memory Guardrail Stores — Resolved
+
+**Why it existed:** Initial copilot-service used `ConcurrentHashMap` for rate limiting, idempotency, and confirmation tokens. Maps grew unbounded for inactive users and were incorrect across multiple replicas.
+
+**Resolution:** Redis-backed guardrail stores with bounded in-memory fallback. See [ADR-013](./decisions/ADR-013-redis-distributed-copilot-guardrails.md).
+
+---
+
+### LLM Token-Per-Minute (TPM) Quota Tracking
+
+**Why deferred:** Application-level RPM/RPD quota ([ADR-014](./decisions/ADR-014-application-level-llm-quota-governance.md)) protects the shared Groq/Gemini org budget from call-count exhaustion. Provider TPM limits (8–12K tokens/min on Groq free tier) can still bind before RPM for long prompts.
+
+**Benefits:**
+
+- Prevent silent TPM 429s when call count is under budget
+- More accurate capacity planning for conversation history growth
+
+**Suggested phase:** Post Phase 7 — when copilot usage patterns justify token accounting from `ChatResponse` usage metadata
 
 ---
 

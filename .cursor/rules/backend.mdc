@@ -30,4 +30,21 @@ Every schema change requires a Flyway migration.
 
 Add tests for new business logic whenever practical.
 
-When running Gradle, never set `GRADLE_USER_HOME` inside the repo (e.g. `.gradle-home/`). Use the default user cache (`~/.gradle`) or request full permissions if the sandbox blocks it.
+## Running Gradle
+
+The Gradle wrapper is at `backend/gradlew`. Always run Gradle from `backend/`, never from a service subdirectory (e.g. do not run `./gradlew` inside `backend/copilot-service/`).
+
+Always use full shell permissions for Gradle (`required_permissions: ["all"]`). The sandbox hides the Java runtime and routes Gradle through a broken cache under `cursor-sandbox-cache`, which causes first-run failures. Do not attempt Gradle in the default sandbox and retry later.
+
+Always pin the Gradle user home to the real user cache:
+
+```bash
+cd backend && GRADLE_USER_HOME="$HOME/.gradle" ./gradlew :copilot-service:test --no-daemon
+```
+
+Rules:
+
+- Never set `GRADLE_USER_HOME` inside the repo (e.g. `.gradle-home/`).
+- Use subproject syntax for one module: `:copilot-service:test`, `:application-service:build`, etc.
+- Omit `:build` for the whole backend only when intentionally building everything.
+- Prefer `--no-daemon` for agent-driven one-off runs.

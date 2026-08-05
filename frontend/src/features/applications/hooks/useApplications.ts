@@ -9,29 +9,26 @@ import {
 import type { ApplicationListParams, ApplicationStatus } from '@/types/application'
 import type { UpsertOfferRequest } from '@/types/offer'
 import { ApiError } from '@/types/api'
+import { invalidateApplicationDomainQueries } from '@/lib/domainQueryInvalidation'
+import { applicationKeys } from '@/lib/queryKeys'
 
 export function useApplications(params: ApplicationListParams) {
   return useQuery({
-    queryKey: ['applications', params],
+    queryKey: applicationKeys.list(params),
     queryFn: () => fetchApplications(params),
   })
 }
 
 export function useApplicationDetail(id: string) {
   return useQuery({
-    queryKey: ['application', id],
+    queryKey: applicationKeys.detail(id),
     queryFn: () => fetchApplication(id),
     enabled: Boolean(id),
   })
 }
 
 function invalidateApplicationQueries(queryClient: ReturnType<typeof useQueryClient>, id?: string) {
-  void queryClient.invalidateQueries({ queryKey: ['applications'] })
-  void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-  void queryClient.invalidateQueries({ queryKey: ['activities'] })
-  if (id) {
-    void queryClient.invalidateQueries({ queryKey: ['application', id] })
-  }
+  invalidateApplicationDomainQueries(queryClient, id)
 }
 
 export function useApplicationMutations() {

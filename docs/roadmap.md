@@ -130,7 +130,30 @@ Goal: Implement resume and interview bounded contexts and enrich application tra
 
 ---
 
-## Phase 7 — Deployment
+## Phase 7 — AI Copilot
+
+**Status:** Complete
+
+Goal: Enterprise-style AI copilot with chat, server-side voice STT, and tool-calling (no direct DB access).
+
+| Item | Status |
+|------|--------|
+| copilot-service (:8087) | ✅ Gradle module + `careerflow_copilot` DB |
+| Tool-calling agent | ✅ Read auto-exec; write requires confirmation |
+| LLM providers | ✅ Gemini (default) + Groq via OpenAI-compatible API |
+| Voice STT | ✅ Groq Whisper (`whisper-large-v3-turbo`) via `POST /stt` (ADR-020) |
+| Frontend | ✅ Copilot page, resizable/closable dock, SSE chat |
+| Gateway route | ✅ `/api/v1/copilot/**` |
+| ADR-012 | ✅ Tool-calling bounded context |
+| Redis guardrails | ✅ Distributed rate limit, idempotency, confirmation tokens (ADR-013) |
+| LLM org quota | ✅ Application-level RPM/RPD at provider boundary (ADR-014) |
+| Dock session UX | ✅ Tab-scoped session pointer + idle TTL (ADR-015) |
+
+**Deferred:** Server-side TTS, Kafka copilot action events, Langfuse tracing.
+
+---
+
+## Phase 8 — Deployment
 
 **Status:** Planned
 

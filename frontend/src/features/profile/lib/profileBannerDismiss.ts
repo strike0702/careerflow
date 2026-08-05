@@ -1,9 +1,9 @@
-const STORAGE_KEY_PREFIX = 'careerflow.profile-banner.dismissed:'
+import { storageKeys } from '@/lib/storageKeys'
 
 export function isProfileBannerDismissed(userId: string): boolean {
-  return localStorage.getItem(`${STORAGE_KEY_PREFIX}${userId}`) === 'true'
+  return localStorage.getItem(`${storageKeys.profileBannerDismissedPrefix}${userId}`) === 'true'
 }
 
 export function dismissProfileBanner(userId: string): void {
-  localStorage.setItem(`${STORAGE_KEY_PREFIX}${userId}`, 'true')
+  localStorage.setItem(`${storageKeys.profileBannerDismissedPrefix}${userId}`, 'true')
 }

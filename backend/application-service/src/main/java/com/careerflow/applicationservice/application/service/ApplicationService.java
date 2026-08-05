@@ -29,7 +29,7 @@ public class ApplicationService {
 
     private static final List<ApplicationStatus> RESPONSE_STATUSES = List.of(
         ApplicationStatus.ASSESSMENT,
-        ApplicationStatus.INTERVIEWING,
+        ApplicationStatus.INTERVIEW,
         ApplicationStatus.OFFERED,
         ApplicationStatus.HIRED,
         ApplicationStatus.REJECTED
@@ -151,7 +151,7 @@ public class ApplicationService {
     @Transactional(readOnly = true)
     public DashboardResponse getDashboard(String userId) {
         long totalApplications = applicationRepository.countByUserId(userId);
-        long activeInterviews = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.INTERVIEWING);
+        long activeInterviews = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.INTERVIEW);
         long offersReceived = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.OFFERED);
         long rejections = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.REJECTED);
 

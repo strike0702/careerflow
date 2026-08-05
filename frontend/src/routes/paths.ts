@@ -5,4 +5,5 @@ export const ROUTES = {
   applicationDetail: (id: string) => `/applications/${id}`,
   resumes: '/resumes',
   profile: '/profile',
+  copilot: '/copilot',
 } as const

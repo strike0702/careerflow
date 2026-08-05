@@ -8,7 +8,7 @@ import com.careerflow.applicationservice.application.model.ApplicationStatus;
 import com.careerflow.applicationservice.application.repository.ApplicationRepository;
 import com.careerflow.applicationservice.application.service.ApplicationService;
 import com.careerflow.applicationservice.events.outbox.OutboxEventRepository;
-import com.careerflow.applicationservice.events.outbox.OutboxEventStatus;
+import com.careerflow.events.OutboxEventStatus;
 import com.careerflow.events.EventTopics;
 import com.careerflow.applicationservice.shared.client.ResumeClient;
 import org.apache.kafka.clients.consumer.Consumer;

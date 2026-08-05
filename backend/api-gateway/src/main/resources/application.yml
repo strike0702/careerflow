@@ -43,6 +43,10 @@ spring:
           uri: ${INTERVIEW_SERVICE_URI:http://localhost:8084}
           predicates:
             - Path=/api/v1/interviews/**
+        - id: copilot-service
+          uri: ${COPILOT_SERVICE_URI:http://localhost:8087}
+          predicates:
+            - Path=/api/v1/copilot/**
 
 management:
   endpoints:

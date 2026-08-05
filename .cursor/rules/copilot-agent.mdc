@@ -1,0 +1,30 @@
+---
+globs: backend/copilot-service/**
+alwaysApply: false
+---
+Copilot agent invariants:
+
+- I1: Open ActionSession pins session tool + domain + resolver reads in ToolRouter after threshold filtering.
+- I2: Missing slots → backend ClarificationQuestionBuilder text only; never LLM-authored slot questions.
+- I3: Prose clarification while write tool offered → intercept and open ActionSession.
+- I4: Never emit capability denial when a registered tool covers the intent; retry once with full catalog.
+- I5: Open session → SlotExtractionLadder before general planning.
+- I6: Composite temporal args decompose on ingress; compose to UTC exactly once in `ToolExecutor`. Agent session state never holds UTC instants.
+- I7: No sentinel values for unknown slots — absence is the only representation of unknown; genuine values like midnight are valid.
+
+ActionSession lifecycle:
+
+- Only ActionSessionManager opens, updates, closes sessions.
+- Close reasons: EXECUTED, RESOLVED, CANCELLED, SUPERSEDED, ABANDONED, EXPIRED.
+- PendingToolCall is removed; do not reintroduce parallel state.
+
+Slot ladder (in order):
+
+0. Deterministic extractors by SlotKind (no per-phrase regex patches)
+1. Forced tool call via LlmCompletionRequest.forcedToolName
+2. Structured provide_missing_fields extraction
+3. Resolver-tool reads for UUID_REF slots
+
+New write tools must ship with SlotCatalog specs and a CopilotDialogueScenarioTest case.
+
+Anti-patterns: LLM-owned state, regex-only follow-ups, interview-specific branches, silent ladder stage failures.
