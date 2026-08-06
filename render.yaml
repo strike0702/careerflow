@@ -4,45 +4,10 @@
 #
 # Apply: render blueprint sync (or create services manually from this spec).
 # Set tunnel-dependent env vars in Render dashboard after starting Cloudflare/ngrok HTTP tunnels.
+#
+# Service order: dependencies before consumers (api-gateway last — fromService refs).
 
 services:
-  - type: web
-    name: careerflow-api-gateway
-    runtime: docker
-    plan: free
-    region: oregon
-    rootDir: backend
-    dockerfilePath: Dockerfile
-    healthCheckPath: /actuator/health/readiness
-    envVars:
-      - key: SERVICE
-        value: api-gateway
-      - key: SERVER_PORT
-        value: "9000"
-      - key: SPRING_PROFILES_ACTIVE
-        value: prod
-      - key: USER_SERVICE_URI
-        fromService:
-          name: careerflow-user-service
-          type: web
-          property: hostport
-      - key: APPLICATION_SERVICE_URI
-        fromService:
-          name: careerflow-application-service
-          type: web
-          property: hostport
-      - key: COPILOT_SERVICE_URI
-        fromService:
-          name: careerflow-copilot-service
-          type: web
-          property: hostport
-      - key: RESUME_SERVICE_URI
-        sync: false
-      - key: INTERVIEW_SERVICE_URI
-        sync: false
-      - key: CORS_ALLOWED_ORIGINS
-        sync: false
-
   - type: web
     name: careerflow-user-service
     runtime: docker
@@ -143,4 +108,41 @@ services:
       - key: RESUME_SERVICE_URL
         sync: false
       - key: INTERVIEW_SERVICE_URL
+        sync: false
+
+  - type: web
+    name: careerflow-api-gateway
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: Dockerfile
+    healthCheckPath: /actuator/health/readiness
+    envVars:
+      - key: SERVICE
+        value: api-gateway
+      - key: SERVER_PORT
+        value: "9000"
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: USER_SERVICE_URI
+        fromService:
+          name: careerflow-user-service
+          type: web
+          property: hostport
+      - key: APPLICATION_SERVICE_URI
+        fromService:
+          name: careerflow-application-service
+          type: web
+          property: hostport
+      - key: COPILOT_SERVICE_URI
+        fromService:
+          name: careerflow-copilot-service
+          type: web
+          property: hostport
+      - key: RESUME_SERVICE_URI
+        sync: false
+      - key: INTERVIEW_SERVICE_URI
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
         sync: false
