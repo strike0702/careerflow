@@ -13,11 +13,10 @@ services:
     region: oregon
     rootDir: backend
     dockerfilePath: Dockerfile
-    dockerBuildArgs:
-      - key: SERVICE
-        value: api-gateway
     healthCheckPath: /actuator/health/readiness
     envVars:
+      - key: SERVICE
+        value: api-gateway
       - key: SERVER_PORT
         value: "9000"
       - key: SPRING_PROFILES_ACTIVE
@@ -51,11 +50,10 @@ services:
     region: oregon
     rootDir: backend
     dockerfilePath: Dockerfile
-    dockerBuildArgs:
-      - key: SERVICE
-        value: user-service
     healthCheckPath: /actuator/health/readiness
     envVars:
+      - key: SERVICE
+        value: user-service
       - key: SERVER_PORT
         value: "8081"
       - key: SPRING_PROFILES_ACTIVE
@@ -80,11 +78,10 @@ services:
     region: oregon
     rootDir: backend
     dockerfilePath: Dockerfile
-    dockerBuildArgs:
-      - key: SERVICE
-        value: application-service
     healthCheckPath: /actuator/health/readiness
     envVars:
+      - key: SERVICE
+        value: application-service
       - key: SERVER_PORT
         value: "8083"
       - key: SPRING_PROFILES_ACTIVE
@@ -111,11 +108,10 @@ services:
     region: oregon
     rootDir: backend
     dockerfilePath: Dockerfile
-    dockerBuildArgs:
-      - key: SERVICE
-        value: copilot-service
     healthCheckPath: /actuator/health/readiness
     envVars:
+      - key: SERVICE
+        value: copilot-service
       - key: SERVER_PORT
         value: "8087"
       - key: SPRING_PROFILES_ACTIVE
