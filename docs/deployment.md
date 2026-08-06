@@ -60,7 +60,9 @@ graph TB
 
 ## Hybrid tunneling
 
-Four **HTTP** deferred services and **Kafka** run locally during cloud demos. Render and Vercel reach them through **ngrok** or **Cloudflare Tunnel** public URLs. **Clerk** is hosted — no IdP tunnel.
+Four **HTTP** deferred services run locally during cloud demos. Render and Vercel reach them through **ngrok** or **Cloudflare Tunnel** public URLs. **Clerk** is hosted — no IdP tunnel.
+
+**Kafka is disabled on Render by default** (`CAREERFLOW_EVENTS_KAFKA_ENABLED=false` in [`render.yaml`](../render.yaml)). TCP tunnels (ngrok paid tier) are required for cloud → local Kafka; without that, CRUD APIs work and outbox rows queue in Neon. Local dev and notification-service still use Kafka on `localhost:9092`.
 
 ### Why hybrid?
 
@@ -95,23 +97,23 @@ Render free tier fits ~4 web services, not 8 microservices + Kafka. Tunneling de
    ngrok http 8084   # interview
    ```
 
-4. **Kafka TCP tunnel** (Render application-service → local broker)
+4. **Kafka (optional — off by default on Render)**
+
+   The blueprint sets `CAREERFLOW_EVENTS_KAFKA_ENABLED=false` on `application-service`. No TCP tunnel or `KAFKA_BOOTSTRAP_SERVERS` needed for the default cloud deploy.
+
+   To enable event publishing from Render (requires ngrok **paid** TCP or similar):
 
    ```bash
    ngrok tcp 9092
    ```
 
    Set on Render `application-service`:
-   - `KAFKA_BOOTSTRAP_SERVERS=<ngrok-tcp-host>:<port>`
    - `CAREERFLOW_EVENTS_KAFKA_ENABLED=true`
+   - `KAFKA_BOOTSTRAP_SERVERS=<ngrok-tcp-host>:<port>`
 
    Local `notification-service` keeps `KAFKA_BOOTSTRAP_SERVERS=localhost:9092`.
 
-5. **When tunnel is down** — set on Render `application-service`:
-   ```
-   CAREERFLOW_EVENTS_KAFKA_ENABLED=false
-   ```
-   CRUD APIs still work; outbox events queue in Neon until Kafka is reachable again.
+5. **When Kafka is disabled** (default cloud) — outbox events accumulate in Neon; local notification-service does not receive cloud-originated events until Kafka is enabled and reachable.
 
 ### Render env vars (tunnel-dependent)
 
@@ -121,7 +123,7 @@ Set in Render dashboard after tunnels are running (`sync: false` in [`render.yam
 |----------------|-------------|
 | api-gateway | `RESUME_SERVICE_URI`, `INTERVIEW_SERVICE_URI`, `CORS_ALLOWED_ORIGINS` |
 | user-service | `CLERK_ISSUER_URI`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET` |
-| application-service | `CLERK_ISSUER_URI`, `RESUME_SERVICE_URL`, `KAFKA_BOOTSTRAP_SERVERS`, `CAREERFLOW_EVENTS_KAFKA_ENABLED` |
+| application-service | `CLERK_ISSUER_URI`, `RESUME_SERVICE_URL` |
 | copilot-service | `CLERK_ISSUER_URI`, `RESUME_SERVICE_URL`, `INTERVIEW_SERVICE_URL` |
 
 Example values (placeholders — do not commit live URLs):
@@ -130,7 +132,6 @@ Example values (placeholders — do not commit live URLs):
 CLERK_ISSUER_URI=https://your-instance.clerk.accounts.dev
 RESUME_SERVICE_URI=https://def456.ngrok-free.app
 RESUME_SERVICE_URL=https://def456.ngrok-free.app
-KAFKA_BOOTSTRAP_SERVERS=0.tcp.ngrok.io:12345
 ```
 
 ### Vercel env vars

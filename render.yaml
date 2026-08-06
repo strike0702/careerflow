@@ -3,7 +3,7 @@
 # See docs/deployment.md#hybrid-tunneling
 #
 # Apply: render blueprint sync (or create services manually from this spec).
-# Set tunnel-dependent env vars in Render dashboard after starting ngrok/Cloudflare.
+# Set tunnel-dependent env vars in Render dashboard after starting Cloudflare/ngrok HTTP tunnels.
 
 services:
   - type: web
@@ -96,10 +96,8 @@ services:
         sync: false
       - key: RESUME_SERVICE_URL
         sync: false
-      - key: KAFKA_BOOTSTRAP_SERVERS
-        sync: false
       - key: CAREERFLOW_EVENTS_KAFKA_ENABLED
-        value: "true"
+        value: "false"
 
   - type: web
     name: careerflow-copilot-service
