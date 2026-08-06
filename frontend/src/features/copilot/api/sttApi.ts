@@ -1,5 +1,5 @@
 import { mapCopilotError } from '@/features/copilot/services/mapCopilotError'
-import { ensureFreshToken } from '@/services/keycloak'
+import { ensureFreshToken } from '@/services/clerkAuth'
 import type { TranscriptionResponse } from '@/types/copilot'
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''

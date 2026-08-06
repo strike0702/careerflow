@@ -2,6 +2,15 @@ opencollection: 1.0.0
 
 info:
   name: bruno
+
+vars:
+  authToken: ""
+
+auth:
+  mode: bearer
+  bearer:
+    token: "{{authToken}}"
+
 bundled: false
 extensions:
   bruno:

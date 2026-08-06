@@ -38,7 +38,7 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/careerflow-realm/protocol/openid-connect/certs}
+          issuer-uri: ${CLERK_ISSUER_URI:https://CHANGE-ME.clerk.accounts.dev}
 
 careerflow:
   events:

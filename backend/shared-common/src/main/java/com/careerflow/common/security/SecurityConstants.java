@@ -9,8 +9,8 @@ public final class SecurityConstants {
         "/actuator/prometheus"
     };
 
-    public static final String REALM_ACCESS_CLAIM = "realm_access";
-    public static final String ROLES_CLAIM = "roles";
+    public static final String METADATA_CLAIM = "metadata";
+    public static final String ROLE_CLAIM = "role";
     public static final String ROLE_PREFIX = "ROLE_";
 
     private SecurityConstants() {

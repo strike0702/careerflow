@@ -13,7 +13,7 @@ Technology stack:
 - React Hook Form
 - Zod
 - Axios
-- Keycloak JS
+- Clerk
 
 Guidelines:
 

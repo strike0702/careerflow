@@ -23,7 +23,6 @@ Each microservice connects to its **own logical PostgreSQL database**:
 | Application Service | `careerflow_application` |
 | Resume Service (planned) | `careerflow_resume` |
 | Interview Service (planned) | `careerflow_interview` |
-| Keycloak | `keycloak_db` |
 
 Services must not read or write another service's tables. Cross-service data is referenced by identifier only (e.g. `userId` from JWT `sub`).
 

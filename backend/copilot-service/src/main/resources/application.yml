@@ -10,8 +10,7 @@ spring:
     name: copilot-service
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      url: ${REDIS_URL:redis://${REDIS_HOST:localhost}:${REDIS_PORT:6379}}
       timeout: 200ms
   cloud:
     openfeign:
@@ -47,7 +46,7 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/careerflow-realm/protocol/openid-connect/certs}
+          issuer-uri: ${CLERK_ISSUER_URI:https://CHANGE-ME.clerk.accounts.dev}
   ai:
     openai:
       api-key: ${GEMINI_API_KEY:${GROQ_API_KEY:}}

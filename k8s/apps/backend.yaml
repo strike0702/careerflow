@@ -1,0 +1,374 @@
+# CareerFlow backend microservices — local kind images (imagePullPolicy: Never)
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: careerflow
+spec:
+  selector:
+    app: api-gateway
+  ports:
+    - port: 9000
+      targetPort: 9000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: careerflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          image: careerflow/api-gateway:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 9000
+          envFrom:
+            - configMapRef:
+                name: careerflow-env
+          env:
+            - name: SERVER_PORT
+              value: "9000"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 9000
+            initialDelaySeconds: 40
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 9000
+            initialDelaySeconds: 60
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: careerflow
+spec:
+  selector:
+    app: user-service
+  ports:
+    - port: 8081
+      targetPort: 8081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  namespace: careerflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+    spec:
+      containers:
+        - name: user-service
+          image: careerflow/user-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: careerflow-env
+          env:
+            - name: SERVER_PORT
+              value: "8081"
+            - name: DATABASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: careerflow-env
+                  key: DATABASE_URL_USER
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8081
+            initialDelaySeconds: 50
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+            initialDelaySeconds: 70
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: resume-service
+  namespace: careerflow
+spec:
+  selector:
+    app: resume-service
+  ports:
+    - port: 8082
+      targetPort: 8082
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: resume-service
+  namespace: careerflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: resume-service
+  template:
+    metadata:
+      labels:
+        app: resume-service
+    spec:
+      containers:
+        - name: resume-service
+          image: careerflow/resume-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: careerflow-env
+          env:
+            - name: SERVER_PORT
+              value: "8082"
+            - name: DATABASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: careerflow-env
+                  key: DATABASE_URL_RESUME
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8082
+            initialDelaySeconds: 50
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: application-service
+  namespace: careerflow
+spec:
+  selector:
+    app: application-service
+  ports:
+    - port: 8083
+      targetPort: 8083
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: application-service
+  namespace: careerflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: application-service
+  template:
+    metadata:
+      labels:
+        app: application-service
+    spec:
+      containers:
+        - name: application-service
+          image: careerflow/application-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8083
+          envFrom:
+            - configMapRef:
+                name: careerflow-env
+          env:
+            - name: SERVER_PORT
+              value: "8083"
+            - name: DATABASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: careerflow-env
+                  key: DATABASE_URL_APPLICATION
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8083
+            initialDelaySeconds: 50
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: interview-service
+  namespace: careerflow
+spec:
+  selector:
+    app: interview-service
+  ports:
+    - port: 8084
+      targetPort: 8084
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: interview-service
+  namespace: careerflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: interview-service
+  template:
+    metadata:
+      labels:
+        app: interview-service
+    spec:
+      containers:
+        - name: interview-service
+          image: careerflow/interview-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8084
+          envFrom:
+            - configMapRef:
+                name: careerflow-env
+          env:
+            - name: SERVER_PORT
+              value: "8084"
+            - name: DATABASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: careerflow-env
+                  key: DATABASE_URL_INTERVIEW
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8084
+            initialDelaySeconds: 50
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: careerflow
+spec:
+  selector:
+    app: notification-service
+  ports:
+    - port: 8085
+      targetPort: 8085
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: careerflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+    spec:
+      containers:
+        - name: notification-service
+          image: careerflow/notification-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8085
+          envFrom:
+            - configMapRef:
+                name: careerflow-env
+          env:
+            - name: SERVER_PORT
+              value: "8085"
+            - name: DATABASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: careerflow-env
+                  key: DATABASE_URL_NOTIFICATION
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8085
+            initialDelaySeconds: 50
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: copilot-service
+  namespace: careerflow
+spec:
+  selector:
+    app: copilot-service
+  ports:
+    - port: 8087
+      targetPort: 8087
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: copilot-service
+  namespace: careerflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: copilot-service
+  template:
+    metadata:
+      labels:
+        app: copilot-service
+    spec:
+      containers:
+        - name: copilot-service
+          image: careerflow/copilot-service:local
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8087
+          envFrom:
+            - configMapRef:
+                name: careerflow-env
+            - secretRef:
+                name: careerflow-secrets
+                optional: true
+          env:
+            - name: SERVER_PORT
+              value: "8087"
+            - name: DATABASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: careerflow-env
+                  key: DATABASE_URL_COPILOT
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8087
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8087
+            initialDelaySeconds: 90
+            periodSeconds: 15

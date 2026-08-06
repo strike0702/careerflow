@@ -1,139 +1,147 @@
-# CareerFlow Setup & Installation Guide
+# CareerFlow Setup Guide
 
-This guide will walk you through setting up the local Docker environment, configuring PostgreSQL databases, bootstrapping Keycloak, and running the CareerFlow microservices ecosystem.
+This guide walks through setting up the local Docker environment, configuring PostgreSQL databases, configuring Clerk authentication, and running the CareerFlow microservices ecosystem.
 
 ---
 
 ## 1. Prerequisites
 
-Ensure you have the following installed on your machine:
-* **Java**: JDK 21 (Temurin or any standard OpenJDK distribution)
-* **Build Tool**: Gradle 8.x/9.x (or Gradle Wrapper)
-* **Containerization**: Docker (Engine 24.0+) & Docker Compose v2+
-* **REST Client**: Postman (for end-to-end OAuth2 token generation and API testing)
+- Docker & Docker Compose
+- Java 21
+- Node.js 20+
+- A [Clerk](https://clerk.com/) account (free tier)
 
 ---
 
-## 2. Infrastructure Setup (Docker Compose)
+## 2. Infrastructure (Docker Compose)
 
-CareerFlow relies on a shared Docker network and single PostgreSQL instance running multiple logical databases, coupled with a Keycloak identity manager.
+CareerFlow relies on a shared Docker network and single PostgreSQL instance running multiple logical databases, plus Kafka and Redis.
 
-### 2.1 Database Initialization Script
-Create an initialization SQL script at `infrastructure/postgres/init.sql` to automatically bootstrap logical databases when the container is spun up:
+```bash
+cd infrastructure && docker compose up -d
+```
+
+Databases created on first Postgres start (`infrastructure/postgres/init.sql`):
 
 ```sql
 CREATE DATABASE careerflow_user;
-CREATE DATABASE careerflow_resume;
 CREATE DATABASE careerflow_application;
+CREATE DATABASE careerflow_resume;
 CREATE DATABASE careerflow_interview;
-CREATE DATABASE keycloak_db;
+CREATE DATABASE careerflow_notification;
+CREATE DATABASE careerflow_copilot;
 ```
 
-### 2.2 Docker Compose Configuration (`docker-compose.yml`)
-The core environment runs using this `docker-compose.yml` situated at the project root:
+Services started:
 
-```yaml
-version: '3.8'
-
-networks:
-  careerflow-network:
-    driver: bridge
-
-services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: careerflow-postgres
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-    ports:
-      - "5432:5432"
-    volumes:
-      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
-      - postgres_data:/var/lib/postgresql/data
-    networks:
-      - careerflow-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  keycloak:
-    image: quay.io/keycloak/keycloak:24.0.5
-    container_name: careerflow-keycloak
-    command: start-dev --import-realm
-    environment:
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
-      KC_DB_USERNAME: postgres
-      KC_DB_PASSWORD: password
-    ports:
-      - "8080:8080"
-    volumes:
-      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - careerflow-network
-```
+| Service | Port | Purpose |
+|---------|------|---------|
+| PostgreSQL | 5432 | All service databases |
+| Kafka | 9092 | Event bus |
+| Kafka UI | 8086 | Topic inspection |
+| Redis | 6379 | Copilot guardrails |
 
 ---
 
-## 3. Keycloak Setup & Configuration Strategy
+## 3. Clerk Setup
 
-To guarantee immediate developer onboarding, we pre-bake roles and client structures into an importable JSON file.
+Authentication is handled by **Clerk** (hosted IdP). See [ADR-022](./decisions/ADR-022-clerk-as-identity-provider.md).
 
-### 3.1 Realm Import JSON Location
-Create the directory and copy your pre-configured realm settings to:
-`infrastructure/keycloak/realm-export.json`
+### Dashboard configuration
 
-This file automatically provisions:
-* **Realm**: `careerflow-realm`
-* **Roles**: `CANDIDATE`, `ADMIN`
-* **Self-registration**: enabled (`registrationAllowed: true`), email-as-username, self-service password reset, a minimal password policy (`length(8) and notUsername`)
-* **Default group**: every newly created user (via registration or Google) is placed in `/candidates`, which maps to realm role `CANDIDATE` — new users never get `ADMIN` by default
-* **Google Identity Provider**: pre-configured with `providerId: google`, but ships with **placeholder** `clientId`/`clientSecret` (`REPLACE_WITH_GOOGLE_OAUTH_CLIENT_ID`/`_SECRET`). Google login will not work until you replace these with real credentials from [Google Cloud Console](https://console.cloud.google.com/apis/credentials) — either edit them via the Keycloak Admin Console after import (recommended, avoids committing secrets) or in a local, untracked copy of `realm-export.json`
-* **OAuth2 Client**: `careerflow-api-gateway`
-  - Access Type: Public
-  - Standard Flow Enabled: Yes (Authorization Code Flow)
-  - Direct Access Grants Enabled: Yes (for Postman resource-owner password grant testing)
-  - Redirect URIs: `http://localhost:8080/*`, `https://oauth.pstmn.io/v1/callback`
-  - Proof Key for Code Exchange (PKCE): Required (`pkce.code.challenge.method: S256`)
-* **Default Demo User**:
-  - Username: `candidate@careerflow.com`
-  - Password: `password`
-  - Assigned Realm Role: `CANDIDATE`
+1. Create a Clerk application.
+2. Enable **Email** and **Google** sign-in methods.
+3. Under **Sessions → Customize session token**, set claims to:
+   ```json
+   {
+     "email": "{{user.primary_email_address.email_address}}",
+     "given_name": "{{user.first_name}}",
+     "family_name": "{{user.last_name}}",
+     "metadata": "{{user.public_metadata}}"
+   }
+   ```
+   Save, then sign out and sign in again so backend receives updated claims.
+4. Under **Domains**, add allowed origins:
+   - `http://localhost:5173` (local Vite dev)
+   - Your Vercel production URL (when deployed)
+5. Copy the **Publishable key** → `VITE_CLERK_PUBLISHABLE_KEY` in `frontend/.env.development`
+6. Copy the **Frontend API URL** (e.g. `https://your-instance.clerk.accounts.dev`) → `CLERK_ISSUER_URI` in backend env
 
-**Local dev note:** `verifyEmail` is `false` because no SMTP server is configured in `docker-compose.yml`. Do not open registration to the public internet without configuring SMTP and setting `verifyEmail: true`.
+### Roles
+
+- New users receive `public_metadata.role = "CANDIDATE"` automatically via the `user.created` Clerk webhook (see **Webhook** below).
+- Backend also defaults to `CANDIDATE` when the JWT claim is absent (defense in depth).
+- Admin: in Clerk Dashboard go to **Users → [user] → Public metadata** and set:
+  ```json
+  {"role": "ADMIN"}
+  ```
+  Do this **before** the user's first sign-in, or the webhook will have already assigned `CANDIDATE`.
+- After webhook updates metadata, user must **sign out and sign in** (or wait for session refresh) for the JWT to include `"metadata": {"role": "CANDIDATE"}`.
+
+### Webhook (default role assignment)
+
+`user-service` exposes `POST /api/v1/users/webhooks/clerk`. Clerk calls this on `user.created` to set `public_metadata.role = "CANDIDATE"`.
+
+1. Clerk Dashboard → **Webhooks → Add endpoint**
+2. Subscribe to **`user.created`**
+3. Endpoint URL must include the full path (not ngrok root `/`):
+   - **Local (via ngrok → api-gateway):** `https://<ngrok-host>/api/v1/users/webhooks/clerk`
+   - Example: `https://pacific-strategic-subfloor.ngrok-free.dev/api/v1/users/webhooks/clerk`
+   - **Render:** `https://<api-gateway-host>/api/v1/users/webhooks/clerk`
+   - If Clerk shows `POST / 404` in ngrok, the endpoint URL in Clerk Dashboard is missing `/api/v1/users/webhooks/clerk`.
+4. Copy **Signing secret** → `CLERK_WEBHOOK_SIGNING_SECRET`
+5. Clerk Dashboard → **API Keys** → copy **Secret key** → `CLERK_SECRET_KEY` (user-service only; never expose to frontend)
+6. Set both in `backend/.env` (or Render env on `careerflow-user-service`), restart user-service
+
+Existing users created before the webhook was configured still have empty `public_metadata`. Set role manually in Clerk Dashboard or delete and re-register.
+
+### Data migration note
+
+Clerk user IDs (`user_xxx`) differ from legacy Keycloak UUIDs. Wipe local Postgres volumes and re-register after migrating from Keycloak.
 
 ---
 
-## 4. Spin Up Ecosystem
-
-Run the following commands from your project root or `infrastructure/` directory:
+## 4. Backend Services
 
 ```bash
-# 1. Navigate to infrastructure folder
-cd infrastructure
+cd backend && ./gradlew clean build
 
-# 2. Spin up PostgreSQL and Keycloak in background
-docker compose up -d
-
-# Redis is included for copilot-service guardrail state (rate limits, idempotency, confirmation tokens)
-
-# 3. Verify containers are running healthy
-docker compose ps
+# Separate terminals:
+./gradlew :api-gateway:bootRun
+./gradlew :user-service:bootRun
+./gradlew :application-service:bootRun
+./gradlew :resume-service:bootRun
+./gradlew :interview-service:bootRun
+./gradlew :notification-service:bootRun
+./gradlew :copilot-service:bootRun
 ```
 
-Verify Keycloak is responsive by pointing your browser to:
-`http://localhost:8080/admin` (Sign in using `admin`/`admin` to inspect the `careerflow-realm` configuration).
+Set `CLERK_ISSUER_URI` in each service's environment (or `backend/.env`).
 
 ---
 
-## 5. Next Steps
+## 5. Frontend
 
-Your local backing infrastructure is fully active and waiting for microservice connections. Refer to `docs/local-development.md` for building and launching the Spring Boot service microservices.
+```bash
+cd frontend
+cp .env.example .env.development
+# Edit VITE_CLERK_PUBLISHABLE_KEY with your Clerk publishable key
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`, sign in via Clerk, and verify `/api/v1/users/me` returns your profile.
+
+---
+
+## 6. API Testing (Bruno)
+
+Clerk has no password-grant token endpoint. See [`bruno/Auth/README.md`](../bruno/Auth/README.md) for copying a session token from browser DevTools into the collection `authToken` variable.
+
+---
+
+## Related docs
+
+- [local-development.md](./local-development.md) — day-to-day workflow
+- [deployment.md](./deployment.md) — hybrid cloud deploy
+- [ADR-022](./decisions/ADR-022-clerk-as-identity-provider.md) — Clerk decision

@@ -28,7 +28,7 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/careerflow-realm/protocol/openid-connect/certs}
+          issuer-uri: ${CLERK_ISSUER_URI:https://CHANGE-ME.clerk.accounts.dev}
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
 
@@ -41,7 +41,7 @@ careerflow:
       url: ${RESUME_SERVICE_URL:http://localhost:8082}
   events:
     kafka:
-      enabled: true
+      enabled: ${CAREERFLOW_EVENTS_KAFKA_ENABLED:true}
     application-topic: careerflow.application.events
     outbox:
       poll-interval-ms: 5000

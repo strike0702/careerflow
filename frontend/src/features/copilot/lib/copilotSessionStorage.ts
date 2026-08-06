@@ -1,6 +1,6 @@
 import { COPILOT_SESSION_IDLE_TTL_MS } from '@/features/copilot/constants'
 import { storageKeys } from '@/lib/storageKeys'
-import { getUserSubject } from '@/services/keycloak'
+import { getUserSubject } from '@/services/clerkAuth'
 
 export interface CopilotSessionEntry {
   conversationId: string

@@ -1,6 +1,8 @@
 # ADR-008: Keycloak-Hosted Self-Registration, Google Login, and Frontend Onboarding Gate
 
-**Status:** Accepted
+> **Superseded by [ADR-022](./ADR-022-clerk-as-identity-provider.md)** — registration and Google sign-in are now configured in the Clerk Dashboard. Lazy user sync and the profile completion banner remain unchanged.
+
+**Status:** Superseded
 **Date:** 2026-07
 
 ## Context

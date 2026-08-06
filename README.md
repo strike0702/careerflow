@@ -1,6 +1,6 @@
 # CareerFlow
 
-An **Identity-Aware Job Application Tracker** built with Spring Boot microservices, Keycloak, and PostgreSQL. CareerFlow demonstrates production-style backend patterns: OAuth2/OIDC, JWT-scoped data ownership, database-per-service, Flyway migrations, and API gateway routing.
+An **Identity-Aware Job Application Tracker** built with Spring Boot microservices, Clerk, and PostgreSQL. CareerFlow demonstrates production-style backend patterns: OAuth2/OIDC, JWT-scoped data ownership, database-per-service, Flyway migrations, and API gateway routing.
 
 ---
 
@@ -8,7 +8,7 @@ An **Identity-Aware Job Application Tracker** built with Spring Boot microservic
 
 Job searching involves tracking applications across many companies, statuses, referrals, and offers. CareerFlow provides a backend platform that:
 
-- Authenticates users through a real identity provider (Keycloak)
+- Authenticates users through Clerk (hosted IdP)
 - Scopes all data to the authenticated user via JWT subject
 - Separates identity/profile data from application tracking data
 - Exposes a consistent REST API through an API Gateway
@@ -26,7 +26,7 @@ graph TB
     end
 
     subgraph Identity
-        KC[Keycloak :8080]
+        Clerk[Clerk hosted IdP]
     end
 
     subgraph Gateway
@@ -44,7 +44,7 @@ graph TB
         PG[(PostgreSQL :5432)]
     end
 
-    Bruno -->|1. Get token| KC
+    Bruno -->|1. Sign in| Clerk
     Bruno -->|2. Bearer JWT| GW
     GW --> US
     GW --> AS
@@ -52,10 +52,9 @@ graph TB
     GW -.-> IS
     US --> PG
     AS --> PG
-    KC --> PG
 ```
 
-**Request flow:** Client obtains a JWT from Keycloak → sends requests to the gateway with `Authorization: Bearer <token>` → gateway forwards to the appropriate service → service validates JWT locally and scopes data to `jwt.sub`.
+**Request flow:** Client obtains a JWT from Clerk → sends requests to the gateway with `Authorization: Bearer <token>` → gateway forwards to the appropriate service → service validates JWT locally and scopes data to `jwt.sub`.
 
 See [docs/architecture.md](docs/architecture.md) for full system design.
 
@@ -68,7 +67,7 @@ See [docs/architecture.md](docs/architecture.md) for full system design.
 | Language | Java 21 |
 | Framework | Spring Boot 3.3, Spring Security 6, Spring Data JPA |
 | Gateway | Spring Cloud Gateway |
-| Identity | Keycloak 24 (OAuth2/OIDC) |
+| Identity | Clerk (OAuth2/OIDC) |
 | Database | PostgreSQL 16 |
 | Migrations | Flyway (application-service) |
 | Build | Gradle 8.10 (multi-module) |
@@ -88,9 +87,8 @@ CareerFlow/
 │   ├── user-service/                 # Port 8081 — users & profiles
 │   └── application-service/          # Port 8083 — applications, offers, activities
 ├── infrastructure/
-│   ├── docker-compose.yml            # PostgreSQL + Keycloak
-│   ├── postgres/init.sql             # Logical database bootstrap
-│   └── keycloak/realm-export.json    # Realm, roles, demo users
+│   ├── docker-compose.yml            # PostgreSQL + Kafka + Redis
+│   └── postgres/init.sql             # Logical database bootstrap
 ├── bruno/                            # API test collection
 ├── frontend/                         # React SPA (Vite, port 5173)
 └── docs/
@@ -111,7 +109,7 @@ CareerFlow/
 
 ### Implemented
 
-- **Authentication** via Keycloak JWT access tokens
+- **Authentication** via Clerk JWT session tokens
 - **User Service:** sync user from JWT, read/update candidate profile
 - **Application Service:**
   - Create and list job applications (with status/company filters and pagination)
@@ -124,8 +122,8 @@ CareerFlow/
 - **Flyway migrations** for application-service and user-service schema
 - **Observability:** correlation IDs, structured logging, Prometheus metrics, health probes
 - **Bruno collection** for manual API testing
-- **Frontend (React SPA):** Keycloak login/registration, profile completion banner, dashboard, applications, profile — via API Gateway only
-- **Self-service registration & Google login** via Keycloak hosted pages; new users auto-assigned `CANDIDATE`
+- **Frontend (React SPA):** Clerk sign-in/registration, profile completion banner, dashboard, applications, profile — via API Gateway only
+- **Self-service registration & Google login** via Clerk Dashboard; new users default to `CANDIDATE`
 
 ### Planned
 
@@ -143,12 +141,12 @@ See [docs/project-status.md](docs/project-status.md) for details.
 ```mermaid
 sequenceDiagram
     participant Client
-    participant Keycloak
+    participant Clerk
     participant Gateway
     participant Service
 
-    Client->>Keycloak: POST /token (password or auth code)
-    Keycloak-->>Client: Access JWT
+    Client->>Clerk: Sign in (hosted UI)
+    Clerk-->>Client: Session JWT
     Client->>Gateway: API request + Authorization Bearer
     Gateway->>Service: Forward request + JWT
     Service->>Service: Validate JWT via JWKS
@@ -179,7 +177,9 @@ docker compose up -d
 Verify:
 
 - PostgreSQL: `localhost:5432` (user `postgres`, password `password`)
-- Keycloak admin: `http://localhost:8080/admin` (`admin` / `admin`)
+- Kafka UI: `http://localhost:8086`
+
+Configure Clerk (see [docs/setup-guide.md](docs/setup-guide.md)) and set `VITE_CLERK_PUBLISHABLE_KEY` / `CLERK_ISSUER_URI`.
 
 ### 2. Start backend services
 
@@ -211,7 +211,7 @@ cd backend
 ./gradlew :application-service:test :user-service:test
 ```
 
-See [docs/setup-guide.md](docs/setup-guide.md) and [docs/local-development.md](docs/local-development.md) for additional setup notes.
+See [docs/setup-guide.md](docs/setup-guide.md), [docs/local-development.md](docs/local-development.md), and [docs/deployment.md](docs/deployment.md) for setup and cloud deploy notes.
 
 ### 4. Start the frontend
 
@@ -227,9 +227,9 @@ npm run dev
 | Frontend | `http://localhost:5173` |
 | API (via Vite proxy) | `http://localhost:5173/api/v1/**` → gateway `:9000` |
 
-Demo login: `candidate@careerflow.com` / `password`, or click **Create Account** on the landing screen to self-register a new candidate via Keycloak's hosted registration page.
+Sign in via Clerk at `http://localhost:5173` (create an account in your Clerk dev instance, or use Google if configured).
 
-The frontend uses Keycloak Authorization Code + PKCE and sends all API requests through the gateway (never to individual services directly). New candidates with an incomplete profile see a dismissible **Complete your profile** banner on the dashboard.
+The frontend uses `@clerk/react` and sends all API requests through the gateway (never to individual services directly). New candidates with an incomplete profile see a dismissible **Complete your profile** banner on the dashboard.
 
 ---
 
@@ -238,25 +238,22 @@ The frontend uses Keycloak Authorization Code + PKCE and sends all API requests 
 Docker Compose (`infrastructure/docker-compose.yml`) provides:
 
 - **PostgreSQL 16** with init script creating logical databases
-- **Keycloak 24.0.5** with realm auto-import
+- **Kafka** (KRaft) and **Redis**
 
-Databases: `careerflow_user`, `careerflow_application`, `careerflow_resume`, `careerflow_interview`, `keycloak_db`.
+Databases: `careerflow_user`, `careerflow_application`, `careerflow_resume`, `careerflow_interview`, `careerflow_notification`, `careerflow_copilot`.
 
 ---
 
-## Keycloak Setup
+## Clerk Setup
 
-Realm: `careerflow-realm`
+Authentication uses [Clerk](https://clerk.com/) (hosted IdP). See [docs/setup-guide.md](docs/setup-guide.md) and [ADR-022](docs/decisions/ADR-022-clerk-as-identity-provider.md).
 
 | Item | Value |
 |------|-------|
-| Token URL | `http://localhost:8080/realms/careerflow-realm/protocol/openid-connect/token` |
-| JWKS URL | `http://localhost:8080/realms/careerflow-realm/protocol/openid-connect/certs` |
-| OAuth client | `careerflow-api-gateway` |
-| Demo candidate | `candidate@careerflow.com` / `password` |
-| Roles | `CANDIDATE`, `ADMIN` |
-| Self-registration | Enabled; new users default to `CANDIDATE` via the `/candidates` default group |
-| Google login | Configured via Identity Brokering — requires real OAuth credentials (see [setup-guide.md](docs/setup-guide.md)) |
+| Frontend env | `VITE_CLERK_PUBLISHABLE_KEY` |
+| Backend env | `CLERK_ISSUER_URI` (Frontend API URL) |
+| Roles | `CANDIDATE` (default), `ADMIN` via `public_metadata.role` |
+| Session claim | `{"metadata": "{{user.public_metadata}}"}` |
 
 ---
 
@@ -305,7 +302,7 @@ The gateway does not validate JWTs; it forwards the `Authorization` header to do
 
 Collection folders:
 
-- **Auth** — Keycloak token requests
+- **Auth** — Clerk session token (see `bruno/Auth/README.md`)
 - **User Service** — profile endpoints
 - **Application Service** — application lifecycle endpoints
 - **Gateway** — routed requests through port 9000

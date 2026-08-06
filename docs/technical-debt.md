@@ -6,17 +6,23 @@ This document tracks intentionally deferred work. Items here are known gaps—no
 
 ## Deferred Improvements
 
-### Shared Security Module
+### Shared Security Module — Resolved
 
-**Why deferred:** Phase 1–2 focused on proving service boundaries and JWT validation per service. Copy-paste `SecurityConfig` was faster than extracting a shared Gradle module.
+**Was deferred:** Phase 1–2 used copy-paste `SecurityConfig` per service.
+
+**Resolution:** `ClerkRoleConverter` extracted to `shared-common` during Clerk migration ([ADR-022](./decisions/ADR-022-clerk-as-identity-provider.md)).
+
+---
+
+### Clerk `azp` Claim Validation
+
+**Why deferred:** Resource servers validate JWT signature, expiry, and issuer via `issuer-uri`. Clerk session tokens include an `azp` (authorized party) claim that should be checked against permitted frontend origins in production.
 
 **Benefits:**
 
-- Single place to update Keycloak role mapping
-- Consistent actuator/security rules across services
-- Reduced drift between user-service and application-service configs
+- Prevents token replay from unauthorized client origins
 
-**Suggested phase:** Post Phase 3 — revisit when Resume, Notification, or Interview services are added
+**Suggested phase:** Before production deploy beyond portfolio
 
 ---
 
@@ -26,7 +32,7 @@ This document tracks intentionally deferred work. Items here are known gaps—no
 
 **Benefits:**
 
-- Enforces Keycloak roles at API level
+- Enforces Clerk roles at API level
 - Prevents admin/candidate boundary violations
 
 **Suggested phase:** Post Phase 3 — revisit with shared security module when more services exist
@@ -137,14 +143,14 @@ Stub consumer logs would-notify messages. No public REST API, no email/SMS.
 
 ### CI/CD Pipeline
 
-**Why deferred:** Local development workflow only. No GitHub Actions or deployment targets configured.
+**Status:** Partial — GitHub Actions CI on PR ([`ci.yml`](../.github/workflows/ci.yml)); manual Vercel/Render deploy workflows. Cloud deploy uses hybrid tunneling ([deployment.md](./deployment.md)).
 
-**Benefits:**
+**Remaining:**
 
-- Automated test runs on PR
-- Repeatable builds and deployments
+- Automated deploy on merge (optional)
+- Monitoring/alerting for cloud services
 
-**Suggested phase:** Phase 7
+**Suggested phase:** Phase 8 follow-up
 
 ---
 
@@ -186,7 +192,8 @@ Stub consumer logs would-notify messages. No public REST API, no email/SMS.
 
 | Item | Phase | Priority |
 |------|-------|----------|
-| Shared security module | Post 3 | Medium |
+| Shared security module | — | Resolved |
+| Clerk `azp` validation | Pre-prod | Medium |
 | `@PreAuthorize` | Post 3 | Medium |
 | Kafka / events | 5 | Medium |
 | Notification Service | 5 | Medium |

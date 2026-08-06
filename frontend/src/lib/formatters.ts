@@ -79,12 +79,25 @@ export function formatCurrency(
   }).format(value)
 }
 
-export function getInitials(firstName?: string, lastName?: string, email?: string): string {
-  if (firstName && lastName) {
-    return `${firstName[0]}${lastName[0]}`.toUpperCase()
+export function getInitials(
+  firstName?: string | null,
+  lastName?: string | null,
+  email?: string | null,
+): string {
+  const first = firstName?.trim()
+  const last = lastName?.trim()
+
+  if (first && last) {
+    return `${first[0]}${last[0]}`.toUpperCase()
   }
-  if (email) {
-    return email.slice(0, 2).toUpperCase()
+  if (first) {
+    return first.slice(0, 2).toUpperCase()
+  }
+  if (last) {
+    return last.slice(0, 2).toUpperCase()
+  }
+  if (email?.trim()) {
+    return email.trim().slice(0, 2).toUpperCase()
   }
   return 'CF'
 }

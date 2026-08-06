@@ -1,0 +1,14 @@
+.gradle
+build
+**/build
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.log
+.git
+.idea
+*.imd
+out

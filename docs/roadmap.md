@@ -8,8 +8,8 @@ Realistic phased plan based on current implementation status. Items marked ✅ a
 
 **Status:** Complete
 
-- Keycloak realm with demo users and OAuth client
-- Docker Compose for PostgreSQL and Keycloak
+- Clerk application with Email + Google sign-in
+- Docker Compose for PostgreSQL, Kafka, Redis
 - API Gateway with user-service route
 - User Service with JWT validation and lazy user sync
 - Candidate profile GET/PUT
@@ -64,7 +64,7 @@ Goal: Make the existing services operable and consistent before adding new domai
 
 **Status:** Complete
 
-- React SPA (dashboard, applications, profile) via Keycloak Authorization Code + PKCE
+- React SPA (dashboard, applications, profile) via Clerk (`@clerk/react`)
 - All API calls through API Gateway (`:9000`) with Axios interceptors
 - Dashboard with metrics, status chart, and activity feed
 - Applications list (filters, pagination), create, detail, status update, offer management
@@ -78,7 +78,7 @@ Goal: Make the existing services operable and consistent before adding new domai
 
 **Status:** Complete
 
-- Keycloak self-registration + Google Identity Provider (brokering); new users auto-assigned `CANDIDATE` via a default group
+- Clerk self-registration + Google sign-in; new users default to `CANDIDATE`
 - Frontend landing screen with Sign In / Create Account (`AuthLanding`), replacing unconditional auto-redirect to login
 - Profile completion banner on dashboard (dismissible nudge to `/profile`); no route gate
 - No backend changes — lazy `User`/`CandidateProfile` sync unchanged (see [ADR-008](./decisions/ADR-008-self-service-registration-and-onboarding.md))
@@ -155,18 +155,23 @@ Goal: Enterprise-style AI copilot with chat, server-side voice STT, and tool-cal
 
 ## Phase 8 — Deployment
 
-**Status:** Planned
+**Status:** In progress (portfolio hybrid stack)
 
 Goal: Repeatable builds, automated testing, cloud-ready deployment.
 
-| Item | Description |
-|------|-------------|
-| GitHub Actions | Build + test on PR |
-| Container images | Dockerfiles per service |
-| Cloud deployment | Target TBD (AWS ECS, Kubernetes, or similar) |
-| Monitoring | Dashboards and alerting (e.g. Grafana, CloudWatch) |
-| Secrets management | Keycloak client secrets, DB credentials |
-| Environment parity | Dev/staging/prod configuration strategy |
+| Item | Status |
+|------|--------|
+| GitHub Actions CI | ✅ `ci.yml` — Gradle + frontend on PR |
+| Copilot Redis CI | ✅ `copilot-redis-test.yml` (weekly / manual) |
+| Deploy workflows | ✅ Manual Vercel + Render deploy hooks |
+| `.env.example` templates | ✅ Root, infra, per-service, production frontend |
+| Dockerfiles | ✅ Shared backend + frontend nginx |
+| Render Blueprint | ✅ `render.yaml` (4 core services) |
+| Vercel config | ✅ `vercel.json` |
+| Hybrid tunneling docs | ✅ [deployment.md](./deployment.md), [ADR-021](./decisions/ADR-021-deployment-targets-vercel-render-neon-upstash.md) |
+| Kubernetes local demo | ✅ `/k8s` + Kind scripts |
+| Monitoring / alerting | Planned |
+| Clerk IdP migration | **Completed** — [ADR-022](./decisions/ADR-022-clerk-as-identity-provider.md) |
 
 ---
 

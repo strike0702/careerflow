@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: careerflow-env
+  namespace: careerflow
+data:
+  SPRING_PROFILES_ACTIVE: "prod"
+  CLERK_ISSUER_URI: "https://CHANGE-ME.clerk.accounts.dev"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  REDIS_URL: "redis://redis:6379"
+  USER_SERVICE_URI: "http://user-service:8081"
+  RESUME_SERVICE_URI: "http://resume-service:8082"
+  APPLICATION_SERVICE_URI: "http://application-service:8083"
+  INTERVIEW_SERVICE_URI: "http://interview-service:8084"
+  COPILOT_SERVICE_URI: "http://copilot-service:8087"
+  USER_SERVICE_URL: "http://user-service:8081"
+  RESUME_SERVICE_URL: "http://resume-service:8082"
+  APPLICATION_SERVICE_URL: "http://application-service:8083"
+  INTERVIEW_SERVICE_URL: "http://interview-service:8084"
+  DATABASE_USERNAME: "postgres"
+  DATABASE_PASSWORD: "password"
+  DATABASE_URL_USER: "jdbc:postgresql://postgres:5432/careerflow_user"
+  DATABASE_URL_RESUME: "jdbc:postgresql://postgres:5432/careerflow_resume"
+  DATABASE_URL_APPLICATION: "jdbc:postgresql://postgres:5432/careerflow_application"
+  DATABASE_URL_INTERVIEW: "jdbc:postgresql://postgres:5432/careerflow_interview"
+  DATABASE_URL_NOTIFICATION: "jdbc:postgresql://postgres:5432/careerflow_notification"
+  DATABASE_URL_COPILOT: "jdbc:postgresql://postgres:5432/careerflow_copilot"
+  CORS_ALLOWED_ORIGINS: "http://app.careerflow.local"
+  CAREERFLOW_EVENTS_KAFKA_ENABLED: "true"
+  COPILOT_LLM_PROVIDER: "groq"
+  COPILOT_GUARDRAIL_STORE: "redis"

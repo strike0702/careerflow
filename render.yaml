@@ -1,0 +1,152 @@
+# CareerFlow Render Blueprint — four core services on free tier.
+# Deferred services (resume, interview, notification) run locally + tunnels.
+# See docs/deployment.md#hybrid-tunneling
+#
+# Apply: render blueprint sync (or create services manually from this spec).
+# Set tunnel-dependent env vars in Render dashboard after starting ngrok/Cloudflare.
+
+services:
+  - type: web
+    name: careerflow-api-gateway
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: Dockerfile
+    dockerBuildArgs:
+      - key: SERVICE
+        value: api-gateway
+    healthCheckPath: /actuator/health/readiness
+    envVars:
+      - key: SERVER_PORT
+        value: "9000"
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: USER_SERVICE_URI
+        fromService:
+          name: careerflow-user-service
+          type: web
+          property: hostport
+      - key: APPLICATION_SERVICE_URI
+        fromService:
+          name: careerflow-application-service
+          type: web
+          property: hostport
+      - key: COPILOT_SERVICE_URI
+        fromService:
+          name: careerflow-copilot-service
+          type: web
+          property: hostport
+      - key: RESUME_SERVICE_URI
+        sync: false
+      - key: INTERVIEW_SERVICE_URI
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+
+  - type: web
+    name: careerflow-user-service
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: Dockerfile
+    dockerBuildArgs:
+      - key: SERVICE
+        value: user-service
+    healthCheckPath: /actuator/health/readiness
+    envVars:
+      - key: SERVER_PORT
+        value: "8081"
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: CLERK_ISSUER_URI
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: CLERK_WEBHOOK_SIGNING_SECRET
+        sync: false
+
+  - type: web
+    name: careerflow-application-service
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: Dockerfile
+    dockerBuildArgs:
+      - key: SERVICE
+        value: application-service
+    healthCheckPath: /actuator/health/readiness
+    envVars:
+      - key: SERVER_PORT
+        value: "8083"
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: CLERK_ISSUER_URI
+        sync: false
+      - key: RESUME_SERVICE_URL
+        sync: false
+      - key: KAFKA_BOOTSTRAP_SERVERS
+        sync: false
+      - key: CAREERFLOW_EVENTS_KAFKA_ENABLED
+        value: "true"
+
+  - type: web
+    name: careerflow-copilot-service
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: Dockerfile
+    dockerBuildArgs:
+      - key: SERVICE
+        value: copilot-service
+    healthCheckPath: /actuator/health/readiness
+    envVars:
+      - key: SERVER_PORT
+        value: "8087"
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: CLERK_ISSUER_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: COPILOT_LLM_PROVIDER
+        value: groq
+      - key: USER_SERVICE_URL
+        fromService:
+          name: careerflow-user-service
+          type: web
+          property: hostport
+      - key: APPLICATION_SERVICE_URL
+        fromService:
+          name: careerflow-application-service
+          type: web
+          property: hostport
+      - key: RESUME_SERVICE_URL
+        sync: false
+      - key: INTERVIEW_SERVICE_URL
+        sync: false

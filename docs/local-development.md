@@ -18,7 +18,7 @@ CareerFlow/
 │   ├── interview-service/      # Port 8084
 │   ├── notification-service/   # Port 8085
 │   └── copilot-service/        # Port 8087
-├── infrastructure/             # Docker Compose (PostgreSQL + Keycloak + Kafka + Redis)
+├── infrastructure/             # Docker Compose (PostgreSQL + Kafka + Redis)
 ├── frontend/                   # React SPA (Vite, port 5173)
 ├── bruno/                      # API test collection
 └── docs/
@@ -40,26 +40,35 @@ Development-only settings (`show-sql`, Hibernate SQL debug logging) are confined
 
 ## 3. Environment Variables
 
-All services support externalized configuration via environment variables:
+All services support externalized configuration via environment variables. Templates: root [`.env.example`](../.env.example) and per-service `backend/*/`.env.example`. Hybrid cloud deploy: [deployment.md](./deployment.md#hybrid-tunneling).
 
 | Variable | Used by | Default |
 |----------|---------|---------|
 | `SPRING_PROFILES_ACTIVE` | All | `dev` |
-| `SERVER_PORT` | All | Service-specific (9000, 8081–8085) |
-| `DATABASE_URL` | Business services | `jdbc:postgresql://localhost:5432/careerflow_*` |
-| `RESUME_SERVICE_URL` | application-service | `http://localhost:8082` |
-| `APPLICATION_SERVICE_URL` | interview-service | `http://localhost:8083` |
-| `DATABASE_USERNAME` | user-service, application-service | `postgres` |
-| `DATABASE_PASSWORD` | user-service, application-service | `password` |
-| `KEYCLOAK_JWK_SET_URI` | user-service, application-service | Keycloak JWKS on `localhost:8080` |
+| `SERVER_PORT` | All | 9000, 8081–8085, 8087 |
+| `DATABASE_URL` | All DB-backed services | `jdbc:postgresql://localhost:5432/careerflow_*` |
+| `DATABASE_USERNAME` | All DB-backed services | `postgres` |
+| `DATABASE_PASSWORD` | All DB-backed services | `password` |
+| `CLERK_ISSUER_URI` | All except api-gateway | Clerk Frontend API URL (issuer) |
+| `CLERK_SECRET_KEY` | user-service | Clerk secret key (webhook metadata updates) |
+| `CLERK_WEBHOOK_SIGNING_SECRET` | user-service | Clerk webhook signing secret (`whsec_…`) |
+| `CORS_ALLOWED_ORIGINS` | api-gateway | `http://localhost:5173` |
 | `USER_SERVICE_URI` | api-gateway | `http://localhost:8081` |
-| `APPLICATION_SERVICE_URI` | api-gateway | `http://localhost:8083` |
 | `RESUME_SERVICE_URI` | api-gateway | `http://localhost:8082` |
+| `APPLICATION_SERVICE_URI` | api-gateway | `http://localhost:8083` |
 | `INTERVIEW_SERVICE_URI` | api-gateway | `http://localhost:8084` |
-| `KAFKA_BOOTSTRAP_SERVERS` | application-service, notification-service | `localhost:9092` |
-| `REDIS_HOST` | copilot-service | `localhost` |
-| `REDIS_PORT` | copilot-service | `6379` |
-| `COPILOT_GUARDRAIL_STORE` | copilot-service | `redis` (`memory` for tests) |
+| `COPILOT_SERVICE_URI` | api-gateway | `http://localhost:8087` |
+| `RESUME_SERVICE_URL` | application-service, copilot-service | `http://localhost:8082` |
+| `APPLICATION_SERVICE_URL` | interview-service, copilot-service | `http://localhost:8083` |
+| `INTERVIEW_SERVICE_URL` | copilot-service | `http://localhost:8084` |
+| `USER_SERVICE_URL` | copilot-service | `http://localhost:8081` |
+| `KAFKA_BOOTSTRAP_SERVERS` | resume, application, interview, notification | `localhost:9092` |
+| `CAREERFLOW_EVENTS_KAFKA_ENABLED` | application-service | `true` |
+| `REDIS_URL` | copilot-service | `redis://localhost:6379` |
+| `REDIS_HOST` / `REDIS_PORT` | copilot-service (fallback in URL default) | `localhost` / `6379` |
+| `COPILOT_GUARDRAIL_STORE` | copilot-service | `redis` |
+| `COPILOT_LLM_PROVIDER` | copilot-service | `groq` |
+| `GEMINI_API_KEY` / `GROQ_API_KEY` | copilot-service | (empty) |
 | `GROQ_STT_MODEL` | copilot-service | `whisper-large-v3-turbo` |
 | `COPILOT_STT_ENABLED` | copilot-service | `true` |
 | `COPILOT_STT_LANGUAGE` | copilot-service | `en` |
@@ -171,12 +180,11 @@ The React SPA lives in `frontend/` and communicates **only** with the API Gatewa
 |------|-------|
 | Dev server | `http://localhost:5173` |
 | Vite proxy | `/api` → `http://localhost:9000` |
-| Keycloak client | `careerflow-api-gateway` (Authorization Code + PKCE) |
-| Demo user | `candidate@careerflow.com` / `password` |
+| Auth | Clerk (`@clerk/react`) — sign in via hosted modal |
 
-Unauthenticated visitors land on a CareerFlow welcome screen (`AuthLanding`) with **Sign In** and **Create Account** buttons — both redirect to Keycloak's hosted pages (`keycloak.login()` / `keycloak.register()`); the SPA has no custom auth form. New accounts (via registration or Google) automatically receive the `CANDIDATE` role.
+Unauthenticated visitors land on a CareerFlow welcome screen (`AuthLanding`) with **Sign In** and **Create Account** buttons — both open Clerk modals via `AuthProvider`; the SPA has no custom auth form. New accounts default to `CANDIDATE` role unless `public_metadata.role` is set in Clerk Dashboard.
 
-After first login, if the candidate profile has no target role or no skill yet, the dashboard shows a dismissible **Complete your profile** banner with a link to `/profile`. The rest of the app stays accessible. See [architecture.md](./architecture.md#frontend-profile-completion-nudge) and [ADR-008](./decisions/ADR-008-self-service-registration-and-onboarding.md).
+After first login, if the candidate profile has no target role or no skill yet, the dashboard shows a dismissible **Complete your profile** banner with a link to `/profile`. The rest of the app stays accessible. See [architecture.md](./architecture.md#frontend-profile-completion-nudge) and [ADR-022](./decisions/ADR-022-clerk-as-identity-provider.md).
 
 ```bash
 cd frontend
@@ -189,12 +197,10 @@ Environment variables (`frontend/.env.development`):
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `VITE_KEYCLOAK_URL` | `http://localhost:8080` | Keycloak base URL |
-| `VITE_KEYCLOAK_REALM` | `careerflow-realm` | Realm name |
-| `VITE_KEYCLOAK_CLIENT_ID` | `careerflow-api-gateway` | OAuth client |
+| `VITE_CLERK_PUBLISHABLE_KEY` | *(required)* | Clerk publishable key from Dashboard |
 | `VITE_API_BASE_URL` | *(empty)* | Empty uses Vite `/api` proxy; set to gateway URL for direct calls |
 
-**CORS:** The API Gateway allows `http://localhost:5173`. Keycloak redirect URIs include `http://localhost:5173/*`.
+**CORS:** The API Gateway allows `http://localhost:5173`. Add `http://localhost:5173` to Clerk allowed origins.
 
 **Full stack startup order:**
 
@@ -219,7 +225,7 @@ Each chat turn uses at most **three upstream LLM calls** on write flows (plan �
 
 **Note:** `careerflow.copilot.agent.max-tool-iterations` exists in config but is unused; the orchestrator hardcodes up to two planning rounds.
 4. `cd frontend && npm run dev`
-5. Open `http://localhost:5173` and sign in via Keycloak
+5. Open `http://localhost:5173` and sign in via Clerk
 
 ---
 
@@ -227,7 +233,7 @@ Each chat turn uses at most **three upstream LLM calls** on write flows (plan �
 
 ### Token / JWKS errors
 
-Ensure Keycloak is reachable at `http://localhost:8080` and `KEYCLOAK_JWK_SET_URI` matches your realm.
+Ensure `CLERK_ISSUER_URI` matches your Clerk Frontend API URL (from Dashboard → API Keys). Local dev requires internet access to Clerk.
 
 ### Copilot errors
 

@@ -1,0 +1,32 @@
+name: Deploy Backend (Render)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger api-gateway deploy
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_API_GATEWAY }}
+        run: |
+          if [ -n "$DEPLOY_HOOK" ]; then curl -fsS -X POST "$DEPLOY_HOOK"; else echo "RENDER_DEPLOY_HOOK_API_GATEWAY not set — skip"; fi
+
+      - name: Trigger user-service deploy
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_USER_SERVICE }}
+        run: |
+          if [ -n "$DEPLOY_HOOK" ]; then curl -fsS -X POST "$DEPLOY_HOOK"; else echo "RENDER_DEPLOY_HOOK_USER_SERVICE not set — skip"; fi
+
+      - name: Trigger application-service deploy
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_APPLICATION_SERVICE }}
+        run: |
+          if [ -n "$DEPLOY_HOOK" ]; then curl -fsS -X POST "$DEPLOY_HOOK"; else echo "RENDER_DEPLOY_HOOK_APPLICATION_SERVICE not set — skip"; fi
+
+      - name: Trigger copilot-service deploy
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_COPILOT_SERVICE }}
+        run: |
+          if [ -n "$DEPLOY_HOOK" ]; then curl -fsS -X POST "$DEPLOY_HOOK"; else echo "RENDER_DEPLOY_HOOK_COPILOT_SERVICE not set — skip"; fi

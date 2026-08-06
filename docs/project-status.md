@@ -1,6 +1,6 @@
 # CareerFlow Project Status
 
-Last updated: July 2026 (post Phase 6)
+Last updated: August 2026 (Phase 8 deployment scaffolding)
 
 ---
 
@@ -22,15 +22,14 @@ graph LR
     Gateway --> ResumeService[Resume Service :8082]
     Gateway --> InterviewService[Interview Service :8084]
 
-    Keycloak[Keycloak :8080] -->|Issues JWT| Client
+    Clerk[Clerk hosted] -->|Issues JWT| Client
     UserService --> UserDB[(careerflow_user)]
     AppService --> AppDB[(careerflow_application)]
     ResumeService --> ResumeDB[(careerflow_resume)]
     InterviewService --> InterviewDB[(careerflow_interview)]
-    Keycloak --> KCDB[(keycloak_db)]
 ```
 
-Clients authenticate with Keycloak, call the API Gateway with a JWT, and each downstream service validates the token locally before handling the request.
+Clients authenticate with Clerk, call the API Gateway with a JWT, and each downstream service validates the token locally before handling the request.
 
 ---
 
@@ -38,7 +37,8 @@ Clients authenticate with Keycloak, call the API Gateway with a JWT, and each do
 
 | Area | Status |
 |------|--------|
-| Infrastructure (Docker Compose, PostgreSQL, Keycloak, Kafka, Redis) | **Completed** |
+| Infrastructure (Docker Compose, PostgreSQL, Kafka, Redis) | **Completed** |
+| Clerk IdP migration | **Completed** — see [ADR-022](./decisions/ADR-022-clerk-as-identity-provider.md) |
 | API Gateway (path routing) | **Completed** |
 | User Service (profile + JWT sync) | **Completed** (with known gaps — see limitations) |
 | Application Service (applications, offers, activities, dashboard) | **Completed** |
@@ -49,6 +49,7 @@ Clients authenticate with Keycloak, call the API Gateway with a JWT, and each do
 | Notification Service (event consumer stub) | **Completed** |
 | **Copilot Service** | **Completed** |
 | Event-driven architecture (Kafka) | **Completed** |
+| Deployment scaffolding (CI, Docker, hybrid cloud, k8s) | **In progress** — see [deployment.md](./deployment.md) |
 
 ---
 
@@ -56,9 +57,9 @@ Clients authenticate with Keycloak, call the API Gateway with a JWT, and each do
 
 ### Phase 1 — Identity & User Service ✅
 
-- Keycloak realm import (`careerflow-realm`)
-- OAuth2 resource server configuration in user-service
-- JWT validation via Keycloak JWKS endpoint
+- Clerk JWT validation via `issuer-uri` (`CLERK_ISSUER_URI`)
+- Shared `ClerkRoleConverter` in `shared-common`
+- JWT validation via Clerk JWKS (issuer discovery)
 - Lazy user sync from JWT claims on first authenticated request
 - Candidate profile CRUD scoped to authenticated user
 - API Gateway route for `/api/v1/users/**`
@@ -93,7 +94,7 @@ Clients authenticate with Keycloak, call the API Gateway with a JWT, and each do
 ### Phase 4 — Frontend MVP ✅
 
 - React + TypeScript + Vite SPA in `frontend/`
-- Keycloak Authorization Code + PKCE via `keycloak-js`
+- Clerk hosted sign-in via `@clerk/react`
 - All API calls through API Gateway (`:9000`) with Axios interceptors
 - Dashboard with metrics, status chart, and activity feed
 - Applications list (filters, pagination), create, detail, status update, offer management
@@ -103,10 +104,9 @@ Clients authenticate with Keycloak, call the API Gateway with a JWT, and each do
 
 ### Phase 4.1 — Self-Service Registration & Onboarding ✅
 
-- Keycloak self-registration enabled (`registrationAllowed`, email-as-username, password policy, self-service password reset)
-- Google Identity Provider configured via Keycloak brokering (placeholder credentials — see [setup-guide.md](./setup-guide.md))
-- New users auto-assigned `CANDIDATE` via a Keycloak default group (`/candidates`), regardless of registration path
-- Frontend landing screen (`AuthLanding`) with **Sign In** / **Create Account**, replacing the previous unconditional auto-redirect to Keycloak login
+- Clerk self-registration and Google sign-in (Dashboard config)
+- New users default to `CANDIDATE`; set `public_metadata.role = "ADMIN"` for admins
+- Frontend landing screen (`AuthLanding`) with **Sign In** / **Create Account** (Clerk modals)
 - Frontend profile completion banner on the dashboard (`ProfileCompletionBanner`): dismissible nudge when profile lacks target role or skill; links to `/profile` without blocking other routes
 - No backend or database changes — lazy `User`/`CandidateProfile` sync (`UserService.getOrSyncUser`) is unchanged; see [ADR-008](./decisions/ADR-008-self-service-registration-and-onboarding.md)
 
@@ -243,9 +243,8 @@ Environment: `GEMINI_API_KEY` (default provider) or `GROQ_API_KEY` with `COPILOT
 
 | Component | Location | Notes |
 |-----------|----------|-------|
-| Docker Compose | `infrastructure/docker-compose.yml` | PostgreSQL 16 + Keycloak 24.0.5 + Kafka KRaft + Kafka UI |
+| Docker Compose | `infrastructure/docker-compose.yml` | PostgreSQL 16 + Kafka KRaft + Kafka UI + Redis |
 | DB init script | `infrastructure/postgres/init.sql` | Creates 6 logical databases |
-| Keycloak realm | `infrastructure/keycloak/realm-export.json` | Realm, roles, demo users, OAuth client |
 | Gradle monorepo | `backend/` | Spring Boot 3.3, Java 21 |
 | Bruno collection | `bruno/` | OpenCollection YAML requests |
 
@@ -257,26 +256,21 @@ Environment: `GEMINI_API_KEY` (default provider) or `GROQ_API_KEY` with `COPILOT
 - `careerflow_interview`
 - `careerflow_notification`
 - `careerflow_copilot`
-- `keycloak_db`
 
 ---
 
 ## Security Architecture
 
-1. **Authentication:** Keycloak issues JWT access tokens (OAuth2/OIDC).
+1. **Authentication:** Clerk issues JWT session tokens (OAuth2/OIDC).
 2. **Gateway:** Stateless path-based routing; does **not** validate JWTs.
-3. **Services:** Each service is an OAuth2 resource server validating JWTs via Keycloak JWKS.
+3. **Services:** Each service is an OAuth2 resource server validating JWTs via Clerk issuer/JWKS (`CLERK_ISSUER_URI`).
 4. **Authorization:** All endpoints require authentication except actuator health/info.
 5. **Ownership:** Business logic scopes queries to `jwt.getSubject()`. Cross-user resource access returns **404 Not Found** (application-service).
-6. **Roles:** Keycloak `realm_access.roles` mapped to Spring authorities (`ROLE_CANDIDATE`, etc.). Method-level `@PreAuthorize` is enabled but **not yet applied** to controllers.
+6. **Roles:** Clerk `metadata.role` (from `public_metadata`) mapped to Spring authorities via shared `ClerkRoleConverter`. Method-level `@PreAuthorize` is enabled but **not yet applied** to controllers.
 
-Demo credentials (Keycloak):
+**Self-registration:** via Clerk Dashboard. New users default to `CANDIDATE`. Set `public_metadata.role = "ADMIN"` in Clerk for admin users. See [setup-guide.md](./setup-guide.md) and [ADR-022](./decisions/ADR-022-clerk-as-identity-provider.md).
 
-- Candidate: `candidate@careerflow.com` / `password`
-- Admin: `admin@careerflow.com` / `password`
-- OAuth client: `careerflow-api-gateway`
-
-**Self-registration:** enabled in Keycloak. New users (via the hosted registration page or Google) are placed in the `/candidates` default group → realm role `CANDIDATE`. `ADMIN` is never assigned by default. Google login requires real OAuth credentials to be configured (see [setup-guide.md](./setup-guide.md)); the committed realm export ships with placeholders only.
+**Data migration:** Clerk user IDs differ from legacy Keycloak UUIDs — wipe local DB volumes and re-register after migration.
 
 ---
 
@@ -331,7 +325,7 @@ cd backend && ./gradlew :application-service:test :user-service:test :resume-ser
 
 - **Java 21** and **Spring Boot 3.3** multi-module Gradle project
 - **Database-per-service** with logical isolation on a shared PostgreSQL instance
-- **Local JWT validation** (JWKS) — no per-request introspection calls to Keycloak
+- **Local JWT validation** (JWKS via issuer-uri) — no per-request introspection calls to Clerk
 - **Flyway** versioned migrations in application-service and user-service
 - **Optimistic locking** (`@Version`) on applications
 - **Unidirectional JPA relationships** — offers and activities reference `applicationId` only
@@ -346,9 +340,9 @@ cd backend && ./gradlew :application-service:test :user-service:test :resume-ser
 
 ## Current Limitations
 
-1. **No `@PreAuthorize` role checks** on controllers despite Keycloak roles being mapped (deferred).
+1. **No `@PreAuthorize` role checks** on controllers despite Clerk roles being mapped (deferred).
 3. **Gateway does not validate JWTs** — invalid tokens fail at downstream services.
-4. **No CI/CD pipeline**.
+4. **CI/CD pipeline** — GitHub Actions CI on PR; manual deploy workflows for Vercel/Render ([deployment.md](./deployment.md)).
 5. **No real email/SMS notifications** — stub logging only; SMTP deferred.
 6. **No distributed tracing** (OpenTelemetry) — correlation IDs provide log-level tracing only.
 
@@ -372,4 +366,4 @@ See [roadmap.md](./roadmap.md) for the full plan.
 
 | Phase | Focus |
 |-------|-------|
-| **Phase 8** | Deployment (CI/CD, cloud, monitoring) |
+| **Phase 8** | Deployment — **in progress** (CI, Docker, hybrid cloud, k8s demo) |

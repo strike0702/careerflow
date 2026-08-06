@@ -14,14 +14,7 @@ All business endpoints require:
 Authorization: Bearer <access_token>
 ```
 
-Obtain a token via Keycloak (see Bruno **Auth → Get Candidate Token**) or:
-
-```http
-POST http://localhost:8080/realms/careerflow-realm/protocol/openid-connect/token
-Content-Type: application/x-www-form-urlencoded
-
-grant_type=password&client_id=careerflow-api-gateway&username=candidate@careerflow.com&password=password
-```
+Obtain a Clerk session token (see [`bruno/Auth/README.md`](../bruno/Auth/README.md)): sign in to the app, copy the Bearer token from browser DevTools, and set the Bruno collection `authToken` variable.
 
 ---
 
@@ -57,7 +50,7 @@ Authentication: Valid JWT required. Role checks (`ROLE_CANDIDATE`) are **not enf
 
 ### GET /api/v1/users/me
 
-**Purpose:** Return the authenticated user, syncing from Keycloak on first request if not yet persisted.
+**Purpose:** Return the authenticated user, syncing from Clerk JWT on first request if not yet persisted.
 
 **Request body:** None
 

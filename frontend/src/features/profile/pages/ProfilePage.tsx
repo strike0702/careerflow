@@ -10,7 +10,7 @@ import { useAuth } from '@/features/auth/auth-context'
 import type { ProfileUpdateRequest } from '@/types/user'
 
 export function ProfilePage() {
-  const { user } = useAuth()
+  const { user, displayName } = useAuth()
   const { data: profile, isLoading, isError, error, refetch } = useProfile()
   const profileMutation = useProfileMutation()
 
@@ -57,7 +57,7 @@ export function ProfilePage() {
           <CardTitle>Account</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <InfoField label="Name" value={`${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim()} />
+          <InfoField label="Name" value={displayName || '—'} />
           <InfoField label="Email" value={user?.email ?? '—'} />
           <InfoField label="Role" value={user?.role ?? '—'} />
         </CardContent>

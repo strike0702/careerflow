@@ -23,6 +23,8 @@ target/
 .env.*
 # ...but keep committable templates
 !.env.example
+!**/.env.example
+!**/.env.production.example
 
 # OS files
 .DS_Store

@@ -1,6 +1,8 @@
 # ADR-001: Use Keycloak as Identity Provider
 
-**Status:** Accepted  
+> **Superseded by [ADR-022](./ADR-022-clerk-as-identity-provider.md)** — Clerk is now the identity provider.
+
+**Status:** Superseded  
 **Date:** 2026-06
 
 ## Context

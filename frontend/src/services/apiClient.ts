@@ -1,6 +1,6 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { ApiError, type ProblemDetail } from '@/types/api'
-import { ensureFreshToken, keycloak, login } from '@/services/keycloak'
+import { ensureFreshToken, forceRefreshToken, redirectToSignIn } from '@/services/clerkAuth'
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -33,14 +33,16 @@ apiClient.interceptors.response.use(
       if (!isRefreshing) {
         isRefreshing = true
         try {
-          await keycloak.updateToken(-1)
+          const token = await forceRefreshToken()
           isRefreshing = false
           originalRequest.headers['X-Retry'] = 'true'
-          originalRequest.headers.Authorization = `Bearer ${keycloak.token}`
+          if (token) {
+            originalRequest.headers.Authorization = `Bearer ${token}`
+          }
           return apiClient(originalRequest)
         } catch {
           isRefreshing = false
-          await login()
+          redirectToSignIn()
           return Promise.reject(error)
         }
       }

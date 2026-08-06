@@ -1,4 +1,4 @@
-import { ensureFreshToken } from '@/services/keycloak'
+import { ensureFreshToken } from '@/services/clerkAuth'
 import { mapCopilotError } from '@/features/copilot/services/mapCopilotError'
 import type { ChatRequest, CopilotStreamEvent, CopilotStreamEventType } from '@/types/copilot'
 

@@ -40,14 +40,57 @@ class UserServiceTest extends AbstractIntegrationTest {
             .claim("email", "user-a@careerflow.com")
             .claim("given_name", "Test")
             .claim("family_name", "User")
-            .claim("realm_access", java.util.Map.of("roles", List.of("CANDIDATE")))
+            .claim("metadata", java.util.Map.of("role", "CANDIDATE"))
             .build();
 
         User user = userService.getOrSyncUser(jwt);
 
         assertThat(user.getId()).isEqualTo("user-a");
+        assertThat(user.getFirstName()).isEqualTo("Test");
+        assertThat(user.getLastName()).isEqualTo("User");
         assertThat(userRepository.findById("user-a")).isPresent();
         assertThat(candidateProfileRepository.findById("user-a")).isPresent();
+    }
+
+    @Test
+    void getOrSyncUser_backfillsMissingProfileFieldsForExistingUser() {
+        userRepository.save(new User("user-a", "", null, null, "CANDIDATE"));
+
+        Jwt jwt = Jwt.withTokenValue("user-a")
+            .header("alg", "none")
+            .subject("user-a")
+            .claim("email", "user-a@careerflow.com")
+            .claim("first_name", "Test")
+            .claim("last_name", "User")
+            .build();
+
+        User user = userService.getOrSyncUser(jwt);
+
+        assertThat(user.getEmail()).isEqualTo("user-a@careerflow.com");
+        assertThat(user.getFirstName()).isEqualTo("Test");
+        assertThat(user.getLastName()).isEqualTo("User");
+    }
+
+    @Test
+    void getOrSyncUser_isIdempotentUnderConcurrentFirstLogin() throws Exception {
+        Jwt jwt = Jwt.withTokenValue("user-a")
+            .header("alg", "none")
+            .subject("user-a")
+            .claim("email", "user-a@careerflow.com")
+            .claim("given_name", "Test")
+            .claim("family_name", "User")
+            .build();
+
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> userService.getOrSyncUser(jwt));
+            var second = executor.submit(() -> userService.getOrSyncUser(jwt));
+
+            assertThat(first.get()).extracting(User::getId).isEqualTo("user-a");
+            assertThat(second.get()).extracting(User::getId).isEqualTo("user-a");
+        }
+
+        assertThat(userRepository.findAll()).hasSize(1);
+        assertThat(candidateProfileRepository.findAll()).hasSize(1);
     }
 
     @Test

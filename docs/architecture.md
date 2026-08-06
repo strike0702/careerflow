@@ -8,7 +8,7 @@ This document describes the **current implemented architecture** of CareerFlow. 
 
 CareerFlow is a microservices-based backend for tracking job applications. It uses:
 
-- **Keycloak** for identity and JWT issuance
+- **Clerk** for identity and JWT issuance
 - **Spring Cloud Gateway** as a single HTTP entry point
 - **Independent Spring Boot services** with separate databases
 - **Local JWT validation** at each service (OAuth2 Resource Server)
@@ -20,10 +20,13 @@ graph TB
     end
 
     subgraph Infrastructure["Infrastructure (Docker Compose)"]
-        KC[Keycloak<br/>:8080]
         PG[(PostgreSQL<br/>:5432)]
         KF[Kafka<br/>:9092]
         RD[(Redis<br/>:6379)]
+    end
+
+    subgraph Identity
+        Clerk[Clerk hosted IdP]
     end
 
     subgraph Backend["Backend (Gradle Monorepo)"]
@@ -36,7 +39,7 @@ graph TB
         CS[Copilot Service<br/>:8087]
     end
 
-    Client -->|OAuth2 token| KC
+    Client -->|Sign in| Clerk
     Client -->|REST + JWT| GW
     GW --> US
     GW --> AS
@@ -54,7 +57,7 @@ graph TB
     KF -->|consume| NS
     CS -->|careerflow_copilot| PG
     CS -->|guardrail state| RD
-    KC -->|keycloak_db| PG
+    Clerk -.->|JWKS| US & AS & RS & IS & CS
 ```
 
 ---
@@ -65,7 +68,7 @@ Each service owns a bounded context and its database. Services do not share tabl
 
 | Service | Responsibility | Does NOT own |
 |---------|----------------|--------------|
-| **User Service** | User records synced from Keycloak; candidate profiles (target roles, salary range, skills) | Job applications, offers, interviews |
+| **User Service** | User records synced from Clerk JWT; candidate profiles (target roles, salary range, skills) | Job applications, offers, interviews |
 | **Application Service** | Job applications, embedded referral info, offers, activity log, dashboard metrics, domain event outbox | User email, name, profile details |
 | **Notification Service** | Consumes application domain events; idempotent processing; stub notifications | Applications, user profiles, email delivery (deferred) |
 | **Copilot Service** | AI chat/voice orchestration; tool-calling against existing APIs; conversation history | Business domain data (uses Feign + user JWT) |
@@ -119,7 +122,7 @@ sequenceDiagram
     Client->>Gateway: GET /api/v1/applications<br/>Authorization: Bearer JWT
     Note over Gateway: Match route predicate<br/>No JWT validation
     Gateway->>Service: Forward request + Authorization header
-    Note over Service: Fetch/cache JWKS from Keycloak<br/>Validate signature, expiry, issuer
+    Note over Service: Fetch/cache JWKS from Clerk<br/>Validate signature, expiry, issuer
     Note over Service: Extract jwt.sub as userId
     Service->>DB: SELECT ... WHERE user_id = :sub
     DB-->>Service: Rows
@@ -154,49 +157,43 @@ See [ADR-007](./decisions/ADR-007-correlation-id-via-x-request-id.md).
 ```mermaid
 sequenceDiagram
     participant Client
-    participant Keycloak
+    participant Clerk
     participant Service
 
-    Client->>Keycloak: POST /realms/careerflow-realm/protocol/openid-connect/token
-    Note over Client,Keycloak: grant_type=password (dev)<br/>client_id=careerflow-api-gateway
-    Keycloak-->>Client: access_token (JWT)
+    Client->>Clerk: Sign in (hosted UI / Google)
+    Clerk-->>Client: session JWT
 
     Client->>Service: API call with Bearer token
-    Service->>Keycloak: GET /protocol/openid-connect/certs (JWKS, cached)
+    Service->>Clerk: GET /.well-known/jwks.json (cached via issuer-uri)
     Note over Service: Verify RS256 signature<br/>Check exp, iss claims
     Service-->>Client: Authorized response
 ```
 
 ### Registration and social login
 
-Self-registration and Google login are handled entirely by Keycloak's hosted pages; the SPA never collects a password or talks to Google directly.
+Self-registration and Google login are handled by Clerk's hosted UI; the SPA opens Clerk modals via `AuthProvider` and never collects a password directly.
 
 ```mermaid
 sequenceDiagram
     participant SPA
-    participant Keycloak
-    participant Google
+    participant Clerk
     participant US as User Service
 
-    SPA->>Keycloak: keycloak.register() / keycloak.login()
-    Keycloak->>SPA: Hosted registration/login page<br/>(includes "Sign in with Google")
-    opt Google chosen
-        Keycloak->>Google: OIDC broker redirect
-        Google-->>Keycloak: Identity confirmed
-    end
-    Note over Keycloak: New user added to<br/>default group "/candidates" → role CANDIDATE
-    Keycloak-->>SPA: Redirect back with access_token (JWT)
+    SPA->>Clerk: openSignIn() / openSignUp()
+    Clerk->>SPA: Hosted modal (Email + Google)
+    Note over Clerk: Session token includes<br/>metadata from public_metadata
+    Clerk-->>SPA: Session JWT via getToken()
     SPA->>US: GET /api/v1/users/me
-    Note over US: getOrSyncUser — unchanged.<br/>Lazy-creates User + empty CandidateProfile
+    Note over US: getOrSyncUser — lazy-creates User + CandidateProfile
     US-->>SPA: User DTO
 ```
 
 Key points:
 
-- **Registration UI** is Keycloak's own page (`registrationAllowed: true` in `realm-export.json`), reached via `keycloak.register()` from the frontend's `AuthLanding` screen. No custom signup form exists in the SPA.
-- **Google Identity Brokering**: Keycloak is configured with a `google` identity provider (`infrastructure/keycloak/realm-export.json`). Users who sign in with Google still receive a standard Keycloak-issued JWT — no service-side changes were needed.
-- **Default role assignment**: every newly created user (via registration or Google) is placed in the `/candidates` default group, which maps to realm role `CANDIDATE`. This guarantees `getOrSyncUser` sees `CANDIDATE` in `realm_access.roles` on first sync, same as today.
-- **User/CandidateProfile sync is unchanged** — see Section 6 and [ADR-008](./decisions/ADR-008-self-service-registration-and-onboarding.md).
+- **Registration UI** is Clerk's hosted modal, triggered from `AuthLanding`. No custom signup form in the SPA.
+- **Google sign-in** configured in Clerk Dashboard.
+- **Default role:** absent `metadata.role` → `CANDIDATE` in `UserService`. Set `public_metadata.role = "ADMIN"` for admins.
+- See [ADR-022](./decisions/ADR-022-clerk-as-identity-provider.md).
 
 ### Frontend profile completion nudge
 
@@ -221,7 +218,7 @@ Conversation rows are never deleted by session expiry — only the tab-local poi
 |-------|-------|
 | `sub` | Primary user identifier; stored as `userId` in application-service |
 | `email`, `given_name`, `family_name` | User sync in user-service (not stored in application-service) |
-| `realm_access.roles` | Mapped to Spring authorities (`ROLE_CANDIDATE`, `ROLE_ADMIN`) |
+| `metadata.role` | Mapped to Spring authorities (`ROLE_CANDIDATE`, `ROLE_ADMIN`) via `ClerkRoleConverter` |
 
 ---
 
@@ -235,17 +232,17 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: http://localhost:8080/realms/careerflow-realm/protocol/openid-connect/certs
+          issuer-uri: ${CLERK_ISSUER_URI:https://CHANGE-ME.clerk.accounts.dev}
 ```
 
-Validation happens **locally** using Keycloak's public keys (JWKS). Services do not call Keycloak's token introspection endpoint on every request.
+Validation happens **locally** using Clerk's public keys (JWKS discovery via issuer-uri). Services do not call Clerk's token introspection endpoint on every request.
 
 `SecurityConfig` in each service:
 
 - Disables CSRF (stateless API)
 - Permits `/actuator/health` and `/actuator/info` without auth
 - Requires authentication for all other endpoints
-- Registers `KeycloakRoleConverter` to map `realm_access.roles` to `GrantedAuthority`
+- Registers shared `ClerkRoleConverter` to map `metadata.role` to `GrantedAuthority`
 
 **Note:** `@EnableMethodSecurity` is enabled, but controllers do not yet use `@PreAuthorize("hasRole('CANDIDATE')")`. Any valid JWT can call authenticated endpoints.
 
@@ -281,12 +278,11 @@ PostgreSQL :5432
 ├── careerflow_interview   → Planned
 ├── careerflow_notification → Notification Service (Flyway)
 ├── careerflow_copilot      → Copilot Service (Flyway)
-└── keycloak_db            → Keycloak
 ```
 
 ### User Service schema (Flyway-managed)
 
-- `users` — id (Keycloak sub), email, name, role
+- `users` — id (Clerk sub), email, name, role
 - `candidate_profiles` — target roles, salary range, skills
 - `candidate_skills` — element collection join table
 
@@ -342,12 +338,12 @@ Events carry `X-Request-ID` in metadata and Kafka headers for log correlation ac
 
 ## 9. Design Rationale
 
-### Why Keycloak?
+### Why Clerk?
 
-- Production-grade OAuth2/OIDC without building custom auth
-- JWKS-based JWT validation (standard, offline-capable)
-- Realm roles, clients, and user federation out of the box
-- Demonstrates real-world identity integration
+- Hosted OAuth2/OIDC — no local IdP container or tunnel
+- JWKS-based JWT validation via `issuer-uri` (standard, offline-capable for cached keys)
+- Dashboard-managed registration, Google sign-in, and role metadata
+- Demonstrates real-world SaaS identity integration
 
 ### Why each service owns its database?
 
@@ -366,7 +362,7 @@ Trade-off: no cross-service JOINs; aggregation requires API calls or eventual co
 
 ### Why JWT `sub` as ownership boundary?
 
-- **Single source of truth** for identity (Keycloak)
+- **Single source of truth** for identity (Clerk)
 - **Stateless services** — no session store
 - **IDOR prevention** — every query filtered by authenticated subject
 - **No trusted client input** — `userId` never accepted from request body
