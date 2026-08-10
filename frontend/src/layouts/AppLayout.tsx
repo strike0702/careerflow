@@ -7,6 +7,7 @@ import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
 import { ROUTES } from '@/routes/paths'
 import { UserMenu } from '@/components/layout/UserMenu'
+import { PortfolioDemoBanner } from '@/components/layout/PortfolioDemoBanner'
 import { CopilotDock } from '@/features/copilot/components/CopilotDock'
 import { useCopilotDockLayout } from '@/features/copilot/hooks/useCopilotDockLayout'
 
@@ -127,6 +128,7 @@ export function AppLayout() {
             <UserMenu />
           </div>
         </header>
+        <PortfolioDemoBanner />
         <main className="min-h-0 flex-1 overflow-auto p-4 md:p-6">
           <Outlet />
         </main>

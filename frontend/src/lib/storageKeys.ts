@@ -7,4 +7,5 @@ export const storageKeys = {
   copilotDockOpen: 'copilot-dock-open',
   copilotSessionPrefix: 'copilot.session:',
   profileBannerDismissedPrefix: 'careerflow.profile-banner.dismissed:',
+  portfolioDemoBannerDismissed: 'careerflow.portfolio-demo-banner.dismissed',
 } as const

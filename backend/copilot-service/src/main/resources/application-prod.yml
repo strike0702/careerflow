@@ -1,3 +1,10 @@
 logging:
   level:
     com.careerflow.copilotservice: INFO
+
+careerflow:
+  copilot:
+    tools:
+      routing:
+        embedding:
+          enabled: false

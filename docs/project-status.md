@@ -49,7 +49,7 @@ Clients authenticate with Clerk, call the API Gateway with a JWT, and each downs
 | Notification Service (event consumer stub) | **Completed** |
 | **Copilot Service** | **Completed** |
 | Event-driven architecture (Kafka) | **Completed** |
-| Deployment scaffolding (CI, Docker, hybrid cloud, k8s) | **In progress** — see [deployment.md](./deployment.md) |
+| Deployment scaffolding (CI, Docker, hybrid cloud, k8s) | **In progress** — see [deployment.md](./deployment.md); copilot embedding disabled on Render free tier (OOM) |
 
 ---
 

@@ -194,6 +194,20 @@ REDIS_URL=rediss://default:TOKEN@HOST:6379
 
 Local dev: omit `REDIS_URL` (defaults to `redis://localhost:6379` via docker compose).
 
+### Copilot tool-routing embedding (Render free tier)
+
+Render free-tier web services have **512MB RAM**. Copilot's optional local embedding model (all-MiniLM-L6-v2 via `spring-ai-transformers`) needs ~90MB ONNX plus JVM heap and can trigger `OutOfMemoryError` at startup.
+
+The blueprint and `application-prod.yml` disable embedding on Render:
+
+```bash
+CAREERFLOW_COPILOT_TOOLS_ROUTING_EMBEDDING_ENABLED=false
+```
+
+Lexical anchors and conversation stickiness still route tools ([ADR-016](./decisions/ADR-016-hybrid-tool-routing-and-clarification-gate.md)). Local dev keeps embedding enabled by default.
+
+After changing this setting on an existing Render service, **Manual Deploy** `careerflow-copilot-service`.
+
 ---
 
 ## GitHub Actions
