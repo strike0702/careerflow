@@ -1,13 +1,14 @@
 # CareerFlow Architecture
 
-This document describes the **current implemented architecture** of CareerFlow. Planned services and features are explicitly marked.
+This document describes the **current implemented architecture** of CareerFlow. Deferred features are noted explicitly and tracked in [technical-debt.md](./technical-debt.md).
 
 ---
 
 ## 1. System Overview
 
-CareerFlow is a microservices-based backend for tracking job applications. It uses:
+CareerFlow is a microservices-based platform for tracking job applications. It uses:
 
+- **React SPA** (Vite) as the primary client — all API calls through the gateway
 - **Clerk** for identity and JWT issuance
 - **Spring Cloud Gateway** as a single HTTP entry point
 - **Independent Spring Boot services** with separate databases
@@ -16,10 +17,11 @@ CareerFlow is a microservices-based backend for tracking job applications. It us
 ```mermaid
 graph TB
     subgraph External
-        Client[HTTP Client / Bruno]
+        SPA[React SPA<br/>Vite / Vercel]
+        Bruno[Bruno / HTTP Client]
     end
 
-    subgraph Infrastructure["Infrastructure (Docker Compose)"]
+    subgraph Infrastructure["Infrastructure (Docker Compose / Neon)"]
         PG[(PostgreSQL<br/>:5432)]
         KF[Kafka<br/>:9092]
         RD[(Redis<br/>:6379)]
@@ -39,8 +41,10 @@ graph TB
         CS[Copilot Service<br/>:8087]
     end
 
-    Client -->|Sign in| Clerk
-    Client -->|REST + JWT| GW
+    SPA -->|Sign in| Clerk
+    Bruno -->|Sign in| Clerk
+    SPA -->|REST + JWT| GW
+    Bruno -->|REST + JWT| GW
     GW --> US
     GW --> AS
     GW --> RS
@@ -60,6 +64,8 @@ graph TB
     Clerk -.->|JWKS| US & AS & RS & IS & CS
 ```
 
+> **Hybrid cloud deploy:** Core services use Neon PostgreSQL on Render; resume and interview may run locally with HTTP tunnels — see [§14 Hybrid deployment](#14-hybrid-deployment).
+
 ---
 
 ## 2. Service Boundaries
@@ -70,7 +76,9 @@ Each service owns a bounded context and its database. Services do not share tabl
 |---------|----------------|--------------|
 | **User Service** | User records synced from Clerk JWT; candidate profiles (target roles, salary range, skills) | Job applications, offers, interviews |
 | **Application Service** | Job applications, embedded referral info, offers, activity log, dashboard metrics, domain event outbox | User email, name, profile details |
-| **Notification Service** | Consumes application domain events; idempotent processing; stub notifications | Applications, user profiles, email delivery (deferred) |
+| **Resume Service** | Resume versions, storage metadata, parse status, outbox events | Application or interview data |
+| **Interview Service** | Interview rounds, outcomes, retrospectives, stats, outbox events | Application details (validates via Feign) |
+| **Notification Service** | Consumes domain events; idempotent processing; stub notifications | Applications, user profiles, email delivery (deferred) |
 | **Copilot Service** | AI chat/voice orchestration; tool-calling against existing APIs; conversation history | Business domain data (uses Feign + user JWT) |
 | **API Gateway** | Path-based routing, JWT passthrough | Business logic, authentication |
 
@@ -146,8 +154,8 @@ See [ADR-007](./decisions/ADR-007-correlation-id-via-x-request-id.md).
 |----------|------|----------|
 | user-service | `/api/v1/users/**` | `localhost:8081` |
 | application-service | `/api/v1/applications/**` | `localhost:8083` |
-| resume-service | `/api/v1/resumes/**` | `localhost:8082` (planned) |
-| interview-service | `/api/v1/interviews/**` | `localhost:8084` (planned) |
+| resume-service | `/api/v1/resumes/**` | `localhost:8082` |
+| interview-service | `/api/v1/interviews/**` | `localhost:8084` |
 | copilot-service | `/api/v1/copilot/**` | `localhost:8087` |
 
 ---
@@ -272,13 +280,28 @@ Single PostgreSQL instance, multiple logical databases (database-per-service pat
 
 ```
 PostgreSQL :5432
-├── careerflow_user        → User Service
-├── careerflow_application → Application Service (Flyway)
-├── careerflow_resume      → Planned
-├── careerflow_interview   → Planned
+├── careerflow_user         → User Service (Flyway)
+├── careerflow_application  → Application Service (Flyway)
+├── careerflow_resume       → Resume Service (Flyway)
+├── careerflow_interview    → Interview Service (Flyway)
 ├── careerflow_notification → Notification Service (Flyway)
-├── careerflow_copilot      → Copilot Service (Flyway)
+└── careerflow_copilot      → Copilot Service (Flyway)
 ```
+
+### Resume Service schema (Flyway-managed)
+
+| Table | Purpose |
+|-------|---------|
+| `resumes` | Resume versions, storage URL metadata, parse status, primary flag |
+| `outbox_events` | Transactional outbox for domain events |
+
+### Interview Service schema (Flyway-managed)
+
+| Table | Purpose |
+|-------|---------|
+| `interviews` | Interview rounds linked to `application_id` (soft reference) |
+| `interview_retrospectives` | Post-interview notes per round |
+| `outbox_events` | Transactional outbox for domain events |
 
 ### User Service schema (Flyway-managed)
 
@@ -300,12 +323,23 @@ Flyway migrations: `V1__create_users.sql`, `V2__create_candidate_profiles.sql`
 
 ## 8. Communication Between Services
 
-**Synchronous:** No inter-service HTTP calls are implemented.
+### Synchronous (OpenFeign)
 
-- Application Service dashboard computes `activeInterviews` from application status (`INTERVIEW`), not from Interview Service.
-- No OpenFeign clients exist in the codebase.
+Selected services call each other over HTTP for **validation and copilot tool execution** — never for cross-database reads. See [ADR-011](./decisions/ADR-011-openfeign-synchronous-inter-service-calls.md).
 
-**Asynchronous (Phase 5):** Application Service publishes domain events to Kafka via a **transactional outbox**. Notification Service consumes events and logs stub notifications (email/in-app deferred).
+| Caller | Callee | Purpose |
+|--------|--------|---------|
+| Application Service | Resume Service | Validate `resumeId` on application create/update |
+| Interview Service | Application Service | Validate `applicationId` belongs to caller |
+| Copilot Service | User, Application, Resume, Interview | Tool-calling with forwarded user JWT |
+
+Feign clients propagate the caller's `Authorization` header. Copilot never accesses business databases directly.
+
+**Dashboard note:** Application Service dashboard `activeInterviews` counts applications in `INTERVIEW` status. Interview Service `/stats` provides round-level metrics; the frontend may merge both sources.
+
+### Asynchronous (Kafka + outbox)
+
+Application, Resume, and Interview services publish domain events via a **transactional outbox**. Notification Service consumes events and logs stub notifications (email/in-app deferred).
 
 ```mermaid
 sequenceDiagram
@@ -328,11 +362,13 @@ sequenceDiagram
 | Topic | Purpose |
 |-------|---------|
 | `careerflow.application.events` | Application domain events |
-| `careerflow.application.events.DLT` | Poison messages after retry exhaustion |
+| `careerflow.application.events.DLT` | Application poison messages |
+| `careerflow.resume.events` | Resume uploaded/deleted |
+| `careerflow.interview.events` | Interview scheduled/completed |
 
 Events carry `X-Request-ID` in metadata and Kafka headers for log correlation across hops. See [ADR-009](./decisions/ADR-009-kafka-event-driven-architecture.md).
 
-**Planned:** Interview Service active interview count via Feign; Resume Service integration (Phase 6).
+**Cloud deploy:** Kafka is disabled on Render by default (`CAREERFLOW_EVENTS_KAFKA_ENABLED=false`); outbox rows queue in Neon until Kafka is reachable.
 
 ---
 
@@ -403,7 +439,7 @@ Shared module: `backend/shared-common/`
 
 ## 12. Testing Architecture
 
-Application Service and User Service tests use:
+Business service tests use:
 
 - `@SpringBootTest` with `test` profile
 - H2 in-memory database (`MODE=PostgreSQL`)
@@ -412,16 +448,64 @@ Application Service and User Service tests use:
 
 Flyway is disabled in tests; Hibernate `create-drop` builds schema from entities.
 
-| Module | Tests |
-|--------|-------|
-| application-service | 8 (repository, service, security) |
-| user-service | 7 (repository, service, security) |
+| Module | Tests | Status |
+|--------|-------|--------|
+| application-service | 8 | Passing |
+| user-service | 7 | Passing |
+| resume-service | 2 (security) | Passing |
+| interview-service | 2 (security) | Passing |
+| copilot-service | 90+ | Passing |
+| api-gateway | None | Not implemented |
 
 ---
 
-## 13. Related Documents
+## 13. Hybrid Deployment
 
+Portfolio cloud deploy splits services across platforms. See [deployment.md](./deployment.md) and [ADR-021](./decisions/ADR-021-deployment-targets-vercel-render-neon-upstash.md).
+
+```mermaid
+flowchart LR
+    subgraph Cloud
+        Vercel[Vercel SPA]
+        Render[Render services]
+        Neon[(Neon PostgreSQL)]
+        Upstash[(Upstash Redis)]
+    end
+
+    subgraph LocalLaptop[Local laptop]
+        RS[resume-service]
+        IS[interview-service]
+        LocalPG[(Local PostgreSQL)]
+        Tunnel[HTTP tunnel]
+    end
+
+    Vercel --> Render
+    Render --> Neon
+    Render --> Upstash
+    Render -->|tunnel URL| Tunnel
+    Tunnel --> RS
+    Tunnel --> IS
+    RS --> LocalPG
+    IS --> LocalPG
+```
+
+| Component | Platform | Notes |
+|-----------|----------|-------|
+| Frontend | Vercel | `VITE_API_BASE_URL` → Render gateway |
+| api-gateway, user, application, copilot | Render | `render.yaml` blueprint |
+| user, application, copilot DBs | Neon | Separate logical databases |
+| Copilot guardrails | Upstash Redis | Required in cloud |
+| resume, interview | Local + tunnel | Data stays in local Postgres |
+| notification, Kafka | Local (optional) | Disabled on Render by default |
+
+---
+
+## 14. Related Documents
+
+- [README.md](../README.md) — project overview and screenshots
+- [docs hub](./README.md) — documentation index
 - [project-status.md](./project-status.md) — implementation checklist
 - [api-overview.md](./api-overview.md) — endpoint reference
+- [deployment.md](./deployment.md) — hybrid cloud setup
 - [decisions/](./decisions/) — Architecture Decision Records
 - [technical-debt.md](./technical-debt.md) — known gaps

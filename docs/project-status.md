@@ -1,6 +1,6 @@
 # CareerFlow Project Status
 
-Last updated: August 2026 (Phase 8 deployment scaffolding)
+Last updated: August 2026 (Phase 8 portfolio deployment complete)
 
 ---
 
@@ -16,17 +16,19 @@ The platform helps software engineers track job applications, referrals, offers,
 
 ```mermaid
 graph LR
-    Client[Client / Bruno] -->|Bearer JWT| Gateway[API Gateway :9000]
+    Client[React SPA / Bruno] -->|Bearer JWT| Gateway[API Gateway :9000]
     Gateway --> UserService[User Service :8081]
     Gateway --> AppService[Application Service :8083]
     Gateway --> ResumeService[Resume Service :8082]
     Gateway --> InterviewService[Interview Service :8084]
+    Gateway --> CopilotService[Copilot Service :8087]
 
     Clerk[Clerk hosted] -->|Issues JWT| Client
     UserService --> UserDB[(careerflow_user)]
     AppService --> AppDB[(careerflow_application)]
     ResumeService --> ResumeDB[(careerflow_resume)]
     InterviewService --> InterviewDB[(careerflow_interview)]
+    CopilotService --> CopilotDB[(careerflow_copilot)]
 ```
 
 Clients authenticate with Clerk, call the API Gateway with a JWT, and each downstream service validates the token locally before handling the request.
@@ -49,7 +51,7 @@ Clients authenticate with Clerk, call the API Gateway with a JWT, and each downs
 | Notification Service (event consumer stub) | **Completed** |
 | **Copilot Service** | **Completed** |
 | Event-driven architecture (Kafka) | **Completed** |
-| Deployment scaffolding (CI, Docker, hybrid cloud, k8s) | **In progress** — see [deployment.md](./deployment.md); copilot embedding disabled on Render free tier (OOM) |
+| Deployment (CI, Docker, hybrid cloud, k8s) | **Completed** — portfolio hybrid stack; see [deployment.md](./deployment.md); copilot embedding disabled on Render free tier (OOM) |
 
 ---
 
@@ -145,6 +147,21 @@ Clients authenticate with Clerk, call the API Gateway with a JWT, and each downs
 - Application-level LLM quota (RPM + RPD) enforced at provider boundary with cluster-wide cooldown on upstream 429
 - Frontend: Copilot page, resizable/closable dock, Groq Whisper voice input (MediaRecorder → `/stt` → composer → chat)
 - ADR-012, ADR-013, ADR-014, ADR-015, ADR-019, ADR-020
+
+### Phase 8 — Deployment ✅
+
+- GitHub Actions CI on PR (`ci.yml`) — Gradle backend + frontend build/test
+- Manual deploy workflows for Vercel (`deploy-frontend.yml`) and Render (`deploy-backend.yml`)
+- Copilot Redis integration test workflow (`copilot-redis-test.yml`)
+- Shared backend Dockerfile + frontend nginx image
+- Render Blueprint (`render.yaml`) — api-gateway, user, application, copilot on free tier
+- Vercel SPA config (`vercel.json`); production env template (`frontend/.env.production.example`)
+- Hybrid cloud deploy: Vercel + Render + Neon + Upstash; resume/interview via HTTP tunnels ([ADR-021](./decisions/ADR-021-deployment-targets-vercel-render-neon-upstash.md))
+- Kubernetes local full-stack demo (`/k8s`)
+- Frontend portfolio demo banner (production only) with link to GitHub repo
+- Copilot tool-routing embedding disabled in prod / Render (512MB OOM prevention)
+
+**Remaining (follow-up):** monitoring/alerting for cloud services; optional auto-deploy on merge to main.
 
 ---
 
@@ -342,7 +359,7 @@ cd backend && ./gradlew :application-service:test :user-service:test :resume-ser
 
 1. **No `@PreAuthorize` role checks** on controllers despite Clerk roles being mapped (deferred).
 3. **Gateway does not validate JWTs** — invalid tokens fail at downstream services.
-4. **CI/CD pipeline** — GitHub Actions CI on PR; manual deploy workflows for Vercel/Render ([deployment.md](./deployment.md)).
+4. **CI/CD pipeline** — CI on PR complete; deploy is manual via GitHub Actions workflows ([deployment.md](./deployment.md)). Monitoring/alerting not configured.
 5. **No real email/SMS notifications** — stub logging only; SMTP deferred.
 6. **No distributed tracing** (OpenTelemetry) — correlation IDs provide log-level tracing only.
 
@@ -352,18 +369,15 @@ cd backend && ./gradlew :application-service:test :user-service:test :resume-ser
 
 See [technical-debt.md](./technical-debt.md) and [decisions/](./decisions/) for detailed tracking.
 
-High-priority items for Phase 6+:
+High-priority follow-ups:
 
-- `@PreAuthorize` role enforcement (when additional services justify shared security module)
+- `@PreAuthorize` role enforcement
 - Avro/Schema Registry for event contracts
 - Real email delivery (SMTP)
+- Cloud monitoring/alerting
 
 ---
 
-## Planned Roadmap (Phase 5+)
+## Roadmap follow-ups
 
-See [roadmap.md](./roadmap.md) for the full plan.
-
-| Phase | Focus |
-|-------|-------|
-| **Phase 8** | Deployment — **in progress** (CI, Docker, hybrid cloud, k8s demo) |
+Phases 1–8 are **complete** for portfolio scope. See [roadmap.md](./roadmap.md) for phase history and remaining items (monitoring, auto-deploy, SMTP, S3 storage).

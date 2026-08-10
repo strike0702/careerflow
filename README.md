@@ -1,19 +1,81 @@
 # CareerFlow
 
-An **Identity-Aware Job Application Tracker** built with Spring Boot microservices, Clerk, and PostgreSQL. CareerFlow demonstrates production-style backend patterns: OAuth2/OIDC, JWT-scoped data ownership, database-per-service, Flyway migrations, and API gateway routing.
+**Identity-aware job application tracker** — Spring Boot microservices, React SPA, AI copilot, and event-driven backend patterns built for portfolio and interview review.
+
+![Java 21](https://img.shields.io/badge/Java-21-orange)
+![Spring Boot 3.3](https://img.shields.io/badge/Spring%20Boot-3.3-brightgreen)
+![React](https://img.shields.io/badge/React-19-61dafb)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue)
+![Clerk](https://img.shields.io/badge/Auth-Clerk-purple)
+
+Track applications, referrals, offers, resumes, interview rounds, and career activity in one place — with JWT-scoped data ownership, database-per-service isolation, and a production-style cloud deployment path.
 
 ---
 
-## Motivation
+## Live demo
 
-Job searching involves tracking applications across many companies, statuses, referrals, and offers. CareerFlow provides a backend platform that:
+| | |
+|---|---|
+| **Frontend** | [https://your-app.vercel.app](https://your-app.vercel.app) *(replace with your Vercel URL)* |
+| **API Gateway** | [https://your-api-gateway.onrender.com](https://your-api-gateway.onrender.com) *(replace with Render URL)* |
 
-- Authenticates users through Clerk (hosted IdP)
-- Scopes all data to the authenticated user via JWT subject
-- Separates identity/profile data from application tracking data
-- Exposes a consistent REST API through an API Gateway
+> **Portfolio note:** The cloud demo runs core services on Render + Neon. **Resume** and **Interview** services run on the developer machine and are reached via HTTP tunnels — they require the laptop and tunnels to be active. See [Hybrid tunneling](docs/deployment.md#hybrid-tunneling).
 
-This project is designed to be readable by senior engineers, hiring managers, and interviewers evaluating backend architecture skills.
+---
+
+## Features
+
+| Area | Highlights |
+|------|------------|
+| **Authentication** | Clerk OAuth2/OIDC — email + Google; JWT `sub` as ownership boundary |
+| **Applications** | Full pipeline CRUD, status workflow, offers, activity timeline, dashboard metrics |
+| **Resumes** | Versioned resume metadata, primary flag, parse status (local service) |
+| **Interviews** | Schedule rounds, outcomes, retrospectives, stats (local service) |
+| **AI Copilot** | SSE chat, tool-calling against existing APIs, voice STT, write confirmations |
+| **Events** | Kafka + transactional outbox; notification consumer (stub) |
+| **Frontend** | React + Vite SPA — dashboard, applications, resumes, copilot dock, profile |
+| **Deployment** | Vercel + Render + Neon + Upstash; GitHub Actions CI; optional `/k8s` local demo |
+
+---
+
+## Screenshots
+
+Paste PNGs into [`docs/assets/screenshots/`](docs/assets/screenshots/README.md) using the filenames below.
+
+### Dashboard
+
+<!-- Add: docs/assets/screenshots/dashboard.png -->
+![Dashboard — pipeline metrics and recent activity](docs/assets/screenshots/dashboard.png)
+
+### Applications
+
+<!-- Add: docs/assets/screenshots/applications.png -->
+![Applications — list, filters, and pagination](docs/assets/screenshots/applications.png)
+
+### Application detail
+
+<!-- Add: docs/assets/screenshots/application-detail.png -->
+![Application detail — interviews tab, offer, and activity](docs/assets/screenshots/application-detail.png)
+
+### Resumes
+
+<!-- Add: docs/assets/screenshots/resumes.png -->
+![Resumes — version list and primary resume](docs/assets/screenshots/resumes.png)
+
+### AI Copilot
+
+<!-- Add: docs/assets/screenshots/copilot.png -->
+![Copilot — chat, tool calls, and voice input](docs/assets/screenshots/copilot.png)
+
+### Profile
+
+<!-- Add: docs/assets/screenshots/profile.png -->
+![Profile — candidate skills and target roles](docs/assets/screenshots/profile.png)
+
+### Sign in
+
+<!-- Add: docs/assets/screenshots/auth.png -->
+![Auth — Clerk sign-in and landing](docs/assets/screenshots/auth.png)
 
 ---
 
@@ -22,353 +84,178 @@ This project is designed to be readable by senior engineers, hiring managers, an
 ```mermaid
 graph TB
     subgraph Client
-        Bruno[Bruno / HTTP Client]
+        SPA[React SPA<br/>Vercel / localhost:5173]
     end
 
     subgraph Identity
         Clerk[Clerk hosted IdP]
     end
 
-    subgraph Gateway
+    subgraph Cloud["Cloud — Render + Neon + Upstash"]
         GW[API Gateway :9000]
-    end
-
-    subgraph Services
         US[User Service :8081]
         AS[Application Service :8083]
-        RS[Resume Service :8082<br/>Planned]
-        IS[Interview Service :8084<br/>Planned]
+        CS[Copilot Service :8087]
+        Neon[(Neon PostgreSQL)]
+        Redis[(Upstash Redis)]
     end
 
-    subgraph Data
-        PG[(PostgreSQL :5432)]
+    subgraph Local["Local — laptop + tunnels"]
+        RS[Resume Service :8082]
+        IS[Interview Service :8084]
+        NS[Notification Service :8085]
+        PG[(Local PostgreSQL)]
+        KF[Kafka :9092]
     end
 
-    Bruno -->|1. Sign in| Clerk
-    Bruno -->|2. Bearer JWT| GW
+    SPA -->|Bearer JWT| GW
+    SPA -->|Sign in| Clerk
     GW --> US
     GW --> AS
-    GW -.-> RS
-    GW -.-> IS
-    US --> PG
-    AS --> PG
+    GW --> CS
+    GW -->|tunnel URL| RS
+    GW -->|tunnel URL| IS
+    US --> Neon
+    AS --> Neon
+    CS --> Neon
+    CS --> Redis
+    RS --> PG
+    IS --> PG
+    NS --> PG
+    AS -->|outbox| KF
+    RS -->|outbox| KF
+    IS -->|outbox| KF
+    KF --> NS
+    Clerk -.->|JWKS| US & AS & CS & RS & IS
 ```
 
-**Request flow:** Client obtains a JWT from Clerk → sends requests to the gateway with `Authorization: Bearer <token>` → gateway forwards to the appropriate service → service validates JWT locally and scopes data to `jwt.sub`.
+**Request flow:** Client signs in with Clerk → obtains session JWT → calls API Gateway → gateway routes to the target service → service validates JWT locally and scopes data to `jwt.sub`.
 
-See [docs/architecture.md](docs/architecture.md) for full system design.
+Full design: [docs/architecture.md](docs/architecture.md)
 
 ---
 
-## Technology Stack
+## Technology stack
 
 | Layer | Technology |
 |-------|------------|
-| Language | Java 21 |
-| Framework | Spring Boot 3.3, Spring Security 6, Spring Data JPA |
-| Gateway | Spring Cloud Gateway |
-| Identity | Clerk (OAuth2/OIDC) |
-| Database | PostgreSQL 16 |
-| Migrations | Flyway (application-service) |
-| Build | Gradle 8.10 (multi-module) |
-| API Testing | Bruno (OpenCollection) |
-| Containers | Docker Compose |
+| **Backend** | Java 21, Spring Boot 3.3, Spring Security 6, Spring Data JPA, Spring Cloud Gateway |
+| **Frontend** | React 19, TypeScript, Vite, TanStack Query, shadcn/ui, Recharts |
+| **Identity** | Clerk (OAuth2/OIDC, JWKS validation) |
+| **Data** | PostgreSQL 16, Flyway, database-per-service |
+| **Events** | Apache Kafka (KRaft), transactional outbox |
+| **AI** | Groq / Gemini LLMs, Groq Whisper STT, Redis guardrails |
+| **Inter-service** | OpenFeign (sync validation + copilot tools) |
+| **Observability** | Correlation IDs, RFC 7807 errors, Prometheus, health probes |
+| **Cloud** | Vercel, Render, Neon, Upstash; Cloudflare/ngrok tunnels |
+| **Build / CI** | Gradle 8.10 multi-module, GitHub Actions |
+| **API testing** | Bruno (OpenCollection) |
 
 ---
 
-## Repository Structure
+## Repository structure
 
 ```
 CareerFlow/
 ├── README.md
+├── render.yaml                       # Render Blueprint (4 cloud services)
 ├── backend/                          # Gradle monorepo
-│   ├── shared-common/                # Correlation IDs, logging, shared exceptions
-│   ├── api-gateway/                  # Port 9000 — routing only
-│   ├── user-service/                 # Port 8081 — users & profiles
-│   └── application-service/          # Port 8083 — applications, offers, activities
-├── infrastructure/
-│   ├── docker-compose.yml            # PostgreSQL + Kafka + Redis
-│   └── postgres/init.sql             # Logical database bootstrap
+│   ├── shared-common/                # Correlation IDs, exceptions, Clerk roles
+│   ├── shared-events/                # Domain event contracts
+│   ├── api-gateway/                  # :9000 — routing only
+│   ├── user-service/                 # :8081
+│   ├── application-service/          # :8083
+│   ├── resume-service/               # :8082
+│   ├── interview-service/            # :8084
+│   ├── notification-service/         # :8085
+│   └── copilot-service/              # :8087
+├── frontend/                         # React SPA (Vite, :5173)
+├── infrastructure/                   # Docker Compose — Postgres, Kafka, Redis
+├── k8s/                              # Kind/Minikube local full-stack demo
 ├── bruno/                            # API test collection
-├── frontend/                         # React SPA (Vite, port 5173)
-└── docs/
-    ├── project-status.md             # Current implementation status
-    ├── architecture.md               # System architecture
-    ├── api-overview.md               # Implemented API reference
-    ├── api-contracts.md              # Removed — see api-overview.md
-    ├── technical-debt.md             # Deferred work
-    ├── roadmap.md                    # Future phases
-    ├── setup-guide.md                # Infrastructure setup
-    ├── local-development.md          # Dev workflow notes
-    └── decisions/                    # Architecture Decision Records
+└── docs/                             # Documentation hub → docs/README.md
 ```
 
 ---
 
-## Features
-
-### Implemented
-
-- **Authentication** via Clerk JWT session tokens
-- **User Service:** sync user from JWT, read/update candidate profile
-- **Application Service:**
-  - Create and list job applications (with status/company filters and pagination)
-  - View application details with offer and recent activities
-  - Update application status with automatic activity logging
-  - Upsert compensation offers
-  - Activity timeline across all applications
-  - Dashboard with aggregated metrics and response rate
-- **Security:** JWT validation at each service; cross-user access returns 404
-- **Flyway migrations** for application-service and user-service schema
-- **Observability:** correlation IDs, structured logging, Prometheus metrics, health probes
-- **Bruno collection** for manual API testing
-- **Frontend (React SPA):** Clerk sign-in/registration, profile completion banner, dashboard, applications, profile — via API Gateway only
-- **Self-service registration & Google login** via Clerk Dashboard; new users default to `CANDIDATE`
-
-### Planned
-
-- Resume Service, Interview Service
-- Role-based method security (`@PreAuthorize`)
-- Event-driven notifications (Kafka)
-- CI/CD and cloud deployment
-
-See [docs/project-status.md](docs/project-status.md) for details.
-
----
-
-## Authentication Flow
-
-```mermaid
-sequenceDiagram
-    participant Client
-    participant Clerk
-    participant Gateway
-    participant Service
-
-    Client->>Clerk: Sign in (hosted UI)
-    Clerk-->>Client: Session JWT
-    Client->>Gateway: API request + Authorization Bearer
-    Gateway->>Service: Forward request + JWT
-    Service->>Service: Validate JWT via JWKS
-    Service->>Service: Extract sub claim for ownership
-    Service-->>Gateway: Response
-    Gateway-->>Client: Response
-```
-
-Obtain a token with Bruno: **Auth → Get Candidate Token**, then paste the `access_token` into other requests.
-
----
-
-## Running Locally
+## Quick start
 
 ### Prerequisites
 
-- JDK 21
-- Node.js 20+ and npm
-- Docker & Docker Compose v2
+JDK 21 · Node.js 20+ · Docker Compose v2 · [Clerk](https://clerk.com/) dev instance
 
-### 1. Start infrastructure
+### 1. Infrastructure
 
 ```bash
-cd infrastructure
-docker compose up -d
+cd infrastructure && docker compose up -d
 ```
 
-Verify:
-
-- PostgreSQL: `localhost:5432` (user `postgres`, password `password`)
-- Kafka UI: `http://localhost:8086`
-
-Configure Clerk (see [docs/setup-guide.md](docs/setup-guide.md)) and set `VITE_CLERK_PUBLISHABLE_KEY` / `CLERK_ISSUER_URI`.
-
-### 2. Start backend services
-
-Open separate terminals:
+### 2. Backend (separate terminals)
 
 ```bash
 cd backend
-
-# Terminal 1 — API Gateway
 ./gradlew :api-gateway:bootRun
-
-# Terminal 2 — User Service
 ./gradlew :user-service:bootRun
-
-# Terminal 3 — Application Service
 ./gradlew :application-service:bootRun
+./gradlew :resume-service:bootRun
+./gradlew :interview-service:bootRun
+./gradlew :notification-service:bootRun
+./gradlew :copilot-service:bootRun
 ```
 
-| Service | Direct URL | Via Gateway |
-|---------|------------|-------------|
-| API Gateway | `http://localhost:9000` | — |
-| User Service | `http://localhost:8081` | `http://localhost:9000/api/v1/users/**` |
-| Application Service | `http://localhost:8083` | `http://localhost:9000/api/v1/applications/**` |
+Set `CLERK_ISSUER_URI` (and copilot keys if using AI features). See [setup-guide.md](docs/setup-guide.md).
 
-### 3. Run tests
-
-```bash
-cd backend
-./gradlew :application-service:test :user-service:test
-```
-
-See [docs/setup-guide.md](docs/setup-guide.md), [docs/local-development.md](docs/local-development.md), and [docs/deployment.md](docs/deployment.md) for setup and cloud deploy notes.
-
-### 4. Start the frontend
+### 3. Frontend
 
 ```bash
 cd frontend
-cp .env.example .env.development   # if not already present
-npm install
-npm run dev
+cp .env.example .env.development   # set VITE_CLERK_PUBLISHABLE_KEY
+npm install && npm run dev
 ```
 
-| App | URL |
-|-----|-----|
-| Frontend | `http://localhost:5173` |
-| API (via Vite proxy) | `http://localhost:5173/api/v1/**` → gateway `:9000` |
+Open **http://localhost:5173** · API via gateway **http://localhost:9000**
 
-Sign in via Clerk at `http://localhost:5173` (create an account in your Clerk dev instance, or use Google if configured).
-
-The frontend uses `@clerk/react` and sends all API requests through the gateway (never to individual services directly). New candidates with an incomplete profile see a dismissible **Complete your profile** banner on the dashboard.
+Full walkthrough: [docs/setup-guide.md](docs/setup-guide.md) · Day-to-day: [docs/local-development.md](docs/local-development.md)
 
 ---
 
-## Docker Setup
+## Cloud deployment
 
-Docker Compose (`infrastructure/docker-compose.yml`) provides:
+Hybrid portfolio stack: Vercel (SPA) + Render (gateway + 4 services) + Neon (Postgres) + Upstash (Redis). Resume/interview stay local with HTTP tunnels.
 
-- **PostgreSQL 16** with init script creating logical databases
-- **Kafka** (KRaft) and **Redis**
-
-Databases: `careerflow_user`, `careerflow_application`, `careerflow_resume`, `careerflow_interview`, `careerflow_notification`, `careerflow_copilot`.
+Guide: [docs/deployment.md](docs/deployment.md)
 
 ---
 
-## Clerk Setup
-
-Authentication uses [Clerk](https://clerk.com/) (hosted IdP). See [docs/setup-guide.md](docs/setup-guide.md) and [ADR-022](docs/decisions/ADR-022-clerk-as-identity-provider.md).
-
-| Item | Value |
-|------|-------|
-| Frontend env | `VITE_CLERK_PUBLISHABLE_KEY` |
-| Backend env | `CLERK_ISSUER_URI` (Frontend API URL) |
-| Roles | `CANDIDATE` (default), `ADMIN` via `public_metadata.role` |
-| Session claim | `{"metadata": "{{user.public_metadata}}"}` |
-
----
-
-## Flyway Migrations
-
-Both business services use Flyway with `spring.jpa.hibernate.ddl-auto: validate`.
-
-**Application Service** — `backend/application-service/src/main/resources/db/migration/`:
-
-| Version | File | Creates |
-|---------|------|---------|
-| V1 | `V1__create_applications.sql` | `applications` table (with embedded referral columns) |
-| V2 | `V2__create_offers.sql` | `offers` table |
-| V3 | `V3__create_activities.sql` | `activities` table |
-
-**User Service** — `backend/user-service/src/main/resources/db/migration/`:
-
-| Version | File | Creates |
-|---------|------|---------|
-| V1 | `V1__create_users.sql` | `users` table |
-| V2 | `V2__create_candidate_profiles.sql` | `candidate_profiles`, `candidate_skills` tables |
-
----
-
-## API Gateway Routing
-
-Configured in `backend/api-gateway/src/main/resources/application.yml`:
-
-| Path prefix | Target | Status |
-|-------------|--------|--------|
-| `/api/v1/users/**` | `http://localhost:8081` | Implemented |
-| `/api/v1/applications/**` | `http://localhost:8083` | Implemented |
-| `/api/v1/resumes/**` | `http://localhost:8082` | Planned |
-| `/api/v1/interviews/**` | `http://localhost:8084` | Planned |
-
-The gateway does not validate JWTs; it forwards the `Authorization` header to downstream services.
-
----
-
-## Bruno Usage
-
-1. Open the `bruno/` folder in [Bruno](https://www.usebruno.com/).
-2. Run **Auth → Get Candidate Token**.
-3. Copy `access_token` into the bearer token field of other requests (or configure collection auth).
-4. Test services directly (port 8081/8083) or through the gateway (port 9000).
-
-Collection folders:
-
-- **Auth** — Clerk session token (see `bruno/Auth/README.md`)
-- **User Service** — profile endpoints
-- **Application Service** — application lifecycle endpoints
-- **Gateway** — routed requests through port 9000
-- **Actuator** — health checks
-
----
-
-## Current APIs
-
-Quick reference (all require `Authorization: Bearer <JWT>`):
-
-**User Service**
-
-- `GET /api/v1/users/me`
-- `GET /api/v1/users/me/profile`
-- `PUT /api/v1/users/me/profile`
-
-**Application Service**
-
-- `POST /api/v1/applications`
-- `GET /api/v1/applications`
-- `GET /api/v1/applications/{id}`
-- `PATCH /api/v1/applications/{id}/status`
-- `PUT /api/v1/applications/{id}/offer`
-- `GET /api/v1/applications/activities`
-- `GET /api/v1/applications/dashboard`
-
-Full schemas: [docs/api-overview.md](docs/api-overview.md)
-
----
-
-## Screenshots
-
-<!-- Placeholder: add UI screenshots here -->
-
-The frontend provides a dashboard, application management, and candidate profile UI at `http://localhost:5173`.
-
----
-
-## Documentation Index
+## Documentation
 
 | Document | Purpose |
 |----------|---------|
-| [project-status.md](docs/project-status.md) | What is built vs planned |
-| [architecture.md](docs/architecture.md) | System design and security |
-| [api-overview.md](docs/api-overview.md) | Implemented API reference |
+| [**docs hub**](docs/README.md) | Start here — all docs indexed by role |
+| [architecture.md](docs/architecture.md) | System design, security, events |
+| [api-overview.md](docs/api-overview.md) | REST + Copilot API reference |
+| [project-status.md](docs/project-status.md) | Implementation checklist |
+| [roadmap.md](docs/roadmap.md) | Phase history and follow-ups |
 | [technical-debt.md](docs/technical-debt.md) | Deferred improvements |
-| [roadmap.md](docs/roadmap.md) | Future phases |
 | [decisions/](docs/decisions/) | Architecture Decision Records |
 
 ---
 
-## Future Roadmap
+## Roadmap summary
 
-| Phase | Status | Focus |
-|-------|--------|-------|
-| Phase 1 | ✅ Complete | Identity & User Service |
-| Phase 2 | ✅ Complete | Application Service |
-| Phase 3 | ✅ Complete | Observability & production readiness |
-| Phase 4 | ✅ Complete | Frontend MVP (React SPA) |
-| Phase 4.1 | ✅ Complete | Self-service registration & onboarding |
-| Phase 5 | Planned | Event-driven architecture |
-| Phase 6 | Planned | Resume management |
-| Phase 7 | Planned | Deployment & CI/CD |
+| Phase | Focus | Status |
+|-------|-------|--------|
+| 1 | Identity & User Service | ✅ |
+| 2 | Application Service | ✅ |
+| 3 | Observability & production readiness | ✅ |
+| 4 | Frontend MVP | ✅ |
+| 4.1 | Self-service registration & onboarding | ✅ |
+| 5 | Event-driven architecture (Kafka) | ✅ |
+| 6 | Resume & Interview management | ✅ |
+| 7 | AI Copilot | ✅ |
+| 8 | Deployment (CI, Docker, hybrid cloud, k8s) | ✅ portfolio scope |
 
-Details: [docs/roadmap.md](docs/roadmap.md)
+Follow-ups (monitoring, auto-deploy): [docs/roadmap.md](docs/roadmap.md)
 
 ---
 

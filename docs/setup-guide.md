@@ -1,5 +1,7 @@
 # CareerFlow Setup Guide
 
+> **See also:** [Documentation hub](./README.md) · [Local development](./local-development.md) · [Deployment](./deployment.md)
+
 This guide walks through setting up the local Docker environment, configuring PostgreSQL databases, configuring Clerk authentication, and running the CareerFlow microservices ecosystem.
 
 ---
@@ -118,6 +120,8 @@ cd backend && ./gradlew clean build
 
 Set `CLERK_ISSUER_URI` in each service's environment (or `backend/.env`).
 
+For **copilot-service**, also set `REDIS_URL` (defaults to `redis://localhost:6379`), and at least one LLM key: `GROQ_API_KEY` or `GEMINI_API_KEY` with optional `COPILOT_LLM_PROVIDER=groq`. See [local-development.md](./local-development.md#3-environment-variables).
+
 ---
 
 ## 5. Frontend
@@ -142,6 +146,7 @@ Clerk has no password-grant token endpoint. See [`bruno/Auth/README.md`](../brun
 
 ## Related docs
 
-- [local-development.md](./local-development.md) — day-to-day workflow
+- [Documentation hub](./README.md) — all docs indexed by role
+- [local-development.md](./local-development.md) — day-to-day workflow and env vars
 - [deployment.md](./deployment.md) — hybrid cloud deploy
 - [ADR-022](./decisions/ADR-022-clerk-as-identity-provider.md) — Clerk decision

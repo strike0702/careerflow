@@ -62,30 +62,19 @@ Stub consumer logs would-notify messages. No public REST API, no email/SMS.
 
 ---
 
-### Resume Service
+### Resume Service — Resolved (Phase 6)
 
-**Why deferred:** Gateway route exists; application tracking was higher priority. Application Service does not reference resume IDs.
+**Resolution:** Resume Service on `:8082` with CRUD, primary flag, parse status metadata, and Kafka outbox. Application Service validates optional `resumeId` via OpenFeign. See [ADR-010](./decisions/ADR-010-resume-and-interview-bounded-contexts.md).
 
-**Benefits:**
-
-- Versioned resume metadata
-- Attach resume versions to applications (future)
-
-**Suggested phase:** Phase 6
+**Remaining:** Real object storage (S3), resume parsing pipeline.
 
 ---
 
-### Interview Service
+### Interview Service — Resolved (Phase 6)
 
-**Why deferred:** Dashboard currently derives `activeInterviews` from application status (`INTERVIEW`), not from scheduled interview rounds.
+**Resolution:** Interview Service on `:8084` with rounds, status/outcome, retrospectives, and `/stats` endpoint. Frontend merges interview stats on dashboard. See [ADR-010](./decisions/ADR-010-resume-and-interview-bounded-contexts.md).
 
-**Benefits:**
-
-- Interview scheduling and retro logging
-- Accurate active interview counts
-- Feeds richer dashboard metrics
-
-**Suggested phase:** Phase 6 (after or alongside Resume Service)
+**Remaining:** Notification consumer for interview events; live dashboard composition fully from Interview Service only (optional UX improvement).
 
 ---
 
@@ -117,33 +106,26 @@ Stub consumer logs would-notify messages. No public REST API, no email/SMS.
 
 ### Distributed Tracing
 
-**Why deferred:** No multi-hop service calls in implemented code. Single-service requests dominate.
+**Why deferred:** Correlation IDs and structured logging cover single-hop and Kafka propagation. OpenTelemetry would add value for multi-service copilot tool chains and hybrid tunnel debugging.
 
 **Benefits:**
 
-- End-to-end request visibility across gateway and services
+- End-to-end request visibility across gateway, Feign, and copilot tool calls
 - Latency debugging in production
 
-**Suggested phase:** Phase 7+ (correlation IDs and structured logging are in place from Phase 3)
+**Suggested phase:** Phase 8 follow-up
 
 ---
 
-### OpenFeign / Inter-Service HTTP
+### OpenFeign / Inter-Service HTTP — Resolved (Phase 6)
 
-**Why deferred:** Documented in `local-development.md` but not implemented. Dashboard does not call Interview Service.
-
-**Benefits:**
-
-- Live interview counts from Interview Service
-- Composed dashboard without duplicating interview state
-
-**Suggested phase:** Phase 6 (when Interview Service exists)
+**Resolution:** OpenFeign clients for Application→Resume, Interview→Application, and Copilot→business services. See [ADR-011](./decisions/ADR-011-openfeign-synchronous-inter-service-calls.md).
 
 ---
 
 ### CI/CD Pipeline
 
-**Status:** Partial — GitHub Actions CI on PR ([`ci.yml`](../.github/workflows/ci.yml)); manual Vercel/Render deploy workflows. Cloud deploy uses hybrid tunneling ([deployment.md](./deployment.md)).
+**Status:** CI complete; deploy partial — GitHub Actions CI on PR ([`ci.yml`](../.github/workflows/ci.yml)); manual Vercel/Render deploy workflows ([`deploy-frontend.yml`](../.github/workflows/deploy-frontend.yml), [`deploy-backend.yml`](../.github/workflows/deploy-backend.yml)). Hybrid cloud deploy documented in [deployment.md](./deployment.md).
 
 **Remaining:**
 
@@ -190,15 +172,19 @@ Stub consumer logs would-notify messages. No public REST API, no email/SMS.
 
 ## Summary Table
 
-| Item | Phase | Priority |
-|------|-------|----------|
-| Shared security module | — | Resolved |
-| Clerk `azp` validation | Pre-prod | Medium |
-| `@PreAuthorize` | Post 3 | Medium |
-| Kafka / events | 5 | Medium |
-| Notification Service | 5 | Medium |
-| Resume Service | 6 | Medium |
-| Interview Service + Feign | 6 | Medium |
-| CI/CD | 7 | High |
-| Distributed tracing (OpenTelemetry) | 7+ | Low |
-| Analytics / search | 6+ | Low |
+| Item | Status | Priority |
+|------|--------|----------|
+| Shared security module | Resolved | — |
+| Clerk `azp` validation | Deferred | Medium |
+| `@PreAuthorize` | Deferred | Medium |
+| Kafka / events (core) | Resolved | — |
+| Notification email/inbox | Partial | Medium |
+| Resume Service | Resolved | — |
+| Interview Service + Feign | Resolved | — |
+| CI (PR checks) | Resolved | — |
+| Cloud deploy + manual CD | Resolved (portfolio) | — |
+| Monitoring / auto-deploy | Deferred | Medium |
+| Distributed tracing (OpenTelemetry) | Deferred | Low |
+| Analytics / search | Deferred | Low |
+| LLM TPM quota tracking | Deferred | Low |
+| S3 resume storage | Deferred | Low |

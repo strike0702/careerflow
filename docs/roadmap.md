@@ -15,8 +15,6 @@ Realistic phased plan based on current implementation status. Items marked ✅ a
 - Candidate profile GET/PUT
 - Bruno collection for auth and user endpoints
 
-**Known gaps:** No tests, Hibernate DDL instead of Flyway.
-
 ---
 
 ## ✅ Phase 2 — Application Service
@@ -106,7 +104,7 @@ Goal: Decouple side effects and enable notifications.
 
 ---
 
-## Phase 6 — Resume & Interview Management
+## ✅ Phase 6 — Resume & Interview Management
 
 **Status:** Complete
 
@@ -130,7 +128,7 @@ Goal: Implement resume and interview bounded contexts and enrich application tra
 
 ---
 
-## Phase 7 — AI Copilot
+## ✅ Phase 7 — AI Copilot
 
 **Status:** Complete
 
@@ -153,9 +151,9 @@ Goal: Enterprise-style AI copilot with chat, server-side voice STT, and tool-cal
 
 ---
 
-## Phase 8 — Deployment
+## ✅ Phase 8 — Deployment
 
-**Status:** In progress (portfolio hybrid stack)
+**Status:** Complete (portfolio hybrid scope)
 
 Goal: Repeatable builds, automated testing, cloud-ready deployment.
 
@@ -170,8 +168,11 @@ Goal: Repeatable builds, automated testing, cloud-ready deployment.
 | Vercel config | ✅ `vercel.json` |
 | Hybrid tunneling docs | ✅ [deployment.md](./deployment.md), [ADR-021](./decisions/ADR-021-deployment-targets-vercel-render-neon-upstash.md) |
 | Kubernetes local demo | ✅ `/k8s` + Kind scripts |
+| Portfolio demo banner | ✅ Production-only frontend info banner |
+| Copilot Render OOM fix | ✅ Tool-routing embedding disabled on free tier |
+| Clerk IdP migration | ✅ [ADR-022](./decisions/ADR-022-clerk-as-identity-provider.md) |
 | Monitoring / alerting | Planned |
-| Clerk IdP migration | **Completed** — [ADR-022](./decisions/ADR-022-clerk-as-identity-provider.md) |
+| Auto-deploy on merge | Planned (optional) |
 
 ---
 
@@ -189,9 +190,10 @@ These are mentioned in design docs but not committed to a phase:
 
 ## How to Use This Roadmap
 
-1. Complete Phase 3 before starting Kafka or new services — it reduces carry-forward debt.
-2. Phases 4 and 4.1 deliver the SPA and self-service auth; Phase 5+ adds new backend domains.
-3. Each phase should end with updated docs in `docs/project-status.md` and Bruno collections.
-4. ADRs in `docs/decisions/` should be added when significant architectural choices are made in future phases.
+Phases 1–8 are **complete** for the portfolio scope. Use this document as:
 
-See also: [technical-debt.md](./technical-debt.md), [project-status.md](./project-status.md).
+1. **Historical record** — what was delivered in each phase and which ADRs apply.
+2. **Follow-up tracker** — Phase 8 remaining items (monitoring, auto-deploy) and deferred items in each phase.
+3. **Maintenance guide** — when adding features, update [project-status.md](./project-status.md), [api-overview.md](./api-overview.md), Bruno collections, and add ADRs for significant architecture changes.
+
+See also: [technical-debt.md](./technical-debt.md), [project-status.md](./project-status.md), [docs hub](./README.md).

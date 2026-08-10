@@ -1,5 +1,7 @@
 # CareerFlow Deployment Guide
 
+> **See also:** [Documentation hub](./README.md) · [Architecture — hybrid deploy](./architecture.md#13-hybrid-deployment) · [Local setup](./setup-guide.md)
+
 This guide covers the **hybrid cloud portfolio stack**:
 
 | Component | Platform |

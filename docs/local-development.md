@@ -1,4 +1,6 @@
- # CareerFlow Local Development Guide
+# CareerFlow Local Development Guide
+
+> **See also:** [Documentation hub](./README.md) · [Setup guide](./setup-guide.md) · [Deployment](./deployment.md)
 
 This document outlines configurations, properties, and run instructions for building, running, and testing CareerFlow microservices locally.
 
@@ -257,4 +259,13 @@ GROQ_API_KEY=your-key
 
 ### Schema validation failures
 
-If Hibernate `ddl-auto: validate` fails after pulling Phase 3 changes, run Flyway migrations against a clean database or align your local schema with `backend/user-service/src/main/resources/db/migration/`.
+If Hibernate `ddl-auto: validate` fails after pulling schema changes, run Flyway migrations against a clean database or align your local schema with the service's `db/migration/` folder.
+
+---
+
+## Related docs
+
+- [Documentation hub](./README.md)
+- [setup-guide.md](./setup-guide.md)
+- [deployment.md](./deployment.md)
+- [api-overview.md](./api-overview.md)

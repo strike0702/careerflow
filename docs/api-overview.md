@@ -1,12 +1,17 @@
 # CareerFlow API Overview
 
-This document describes **implemented APIs** as of Phase 2. It complements the Bruno collection in `bruno/`.
+This document describes **all implemented APIs** across CareerFlow microservices. It complements the Bruno collection in `bruno/`.
 
-**Base URLs:**
+**Base URLs (local development):**
 
-- Gateway: `http://localhost:9000`
-- User Service (direct): `http://localhost:8081`
-- Application Service (direct): `http://localhost:8083`
+| Service | Direct | Via gateway |
+|---------|--------|-------------|
+| API Gateway | `http://localhost:9000` | — |
+| User Service | `http://localhost:8081` | `/api/v1/users/**` |
+| Application Service | `http://localhost:8083` | `/api/v1/applications/**` |
+| Resume Service | `http://localhost:8082` | `/api/v1/resumes/**` |
+| Interview Service | `http://localhost:8084` | `/api/v1/interviews/**` |
+| Copilot Service | `http://localhost:8087` | `/api/v1/copilot/**` |
 
 All business endpoints require:
 
@@ -30,11 +35,15 @@ Obtain a Clerk session token (see [`bruno/Auth/README.md`](../bruno/Auth/README.
 
 Actuator (no auth required):
 
-| Endpoint | Gateway | User Service | Application Service |
-|----------|---------|--------------|---------------------|
-| Liveness | `GET :9000/actuator/health/liveness` | `GET :8081/actuator/health/liveness` | `GET :8083/actuator/health/liveness` |
-| Readiness | `GET :9000/actuator/health/readiness` | `GET :8081/actuator/health/readiness` | `GET :8083/actuator/health/readiness` |
-| Prometheus | `GET :9000/actuator/prometheus` | `GET :8081/actuator/prometheus` | `GET :8083/actuator/prometheus` |
+| Service | Port | Liveness | Readiness | Prometheus |
+|---------|------|----------|-----------|------------|
+| Gateway | 9000 | `/actuator/health/liveness` | `/actuator/health/readiness` | `/actuator/prometheus` |
+| User | 8081 | same path pattern | same | same |
+| Application | 8083 | same | same | same |
+| Resume | 8082 | same | same | same |
+| Interview | 8084 | same | same | same |
+| Copilot | 8087 | same | same | same |
+| Notification | 8085 | same | same | same |
 
 All business API requests should include an optional `X-Request-ID` header for log correlation. Error responses include a matching `requestId` field.
 
@@ -464,6 +473,185 @@ Metrics are computed via DB aggregation queries, not by loading all rows into me
 
 ---
 
+## Resume Service
+
+Base path: `/api/v1/resumes`
+
+Authentication: Valid JWT required. All resumes scoped to `jwt.sub`.
+
+### POST /api/v1/resumes
+
+Create a resume version. `storageUrl` must be a valid HTTPS URL (e.g. Google Drive link). `fileName` is optional — derived from the URL when omitted.
+
+**Request body:**
+
+```json
+{
+  "label": "Backend v3",
+  "fileName": "resume-backend-v3.pdf",
+  "contentType": "application/pdf",
+  "fileSizeBytes": 245000,
+  "storageUrl": "https://drive.google.com/file/d/example/view",
+  "notes": "Tailored for staff roles",
+  "primary": true
+}
+```
+
+**Response `201 Created`:** `ResumeResponse` (see fields below).
+
+### GET /api/v1/resumes
+
+List all resume versions for the authenticated user (newest first).
+
+**Response `200 OK`:** Array of `ResumeResponse`.
+
+### GET /api/v1/resumes/{id}
+
+**Response `200 OK`:**
+
+```json
+{
+  "id": "uuid",
+  "label": "Backend v3",
+  "versionNo": 3,
+  "fileName": "resume-backend-v3.pdf",
+  "contentType": "application/pdf",
+  "fileSizeBytes": 245000,
+  "storageUrl": "https://drive.google.com/file/d/example/view",
+  "primary": true,
+  "parseStatus": "NOT_PARSED",
+  "parsedAt": null,
+  "parseError": null,
+  "notes": "Tailored for staff roles",
+  "createdAt": "2026-06-01T10:00:00Z",
+  "updatedAt": "2026-06-01T10:00:00Z",
+  "version": 0
+}
+```
+
+### PUT /api/v1/resumes/{id}
+
+Update metadata (label, notes, etc.). Does not change `storageUrl` after creation.
+
+### PUT /api/v1/resumes/{id}/primary
+
+Set this resume as the user's primary version (clears primary on others).
+
+### DELETE /api/v1/resumes/{id}
+
+Soft-delete or remove resume version. Returns `204 No Content`.
+
+**Common errors:**
+
+| Status | Cause |
+|--------|-------|
+| 404 | Resume not found or not owned by caller |
+| 401 | Missing or invalid JWT |
+
+---
+
+## Interview Service
+
+Base path: `/api/v1/interviews`
+
+Authentication: Valid JWT required. `applicationId` is validated via OpenFeign against Application Service.
+
+### POST /api/v1/interviews
+
+Schedule an interview round.
+
+**Request body:**
+
+```json
+{
+  "applicationId": "uuid",
+  "roundType": "TECHNICAL",
+  "title": "System design round",
+  "mode": "REMOTE",
+  "scheduledAt": "2026-06-15T14:00:00Z",
+  "durationMinutes": 60,
+  "meetingLink": "https://meet.example.com/abc",
+  "location": null,
+  "interviewerNames": "Jane Doe",
+  "notes": "Focus on distributed systems"
+}
+```
+
+**Response `201 Created`:** `InterviewResponse`.
+
+### GET /api/v1/interviews
+
+List/filter interviews. Query params: `applicationId`, `status`, `from`, `to` (ISO-8601).
+
+### GET /api/v1/interviews/stats
+
+Dashboard aggregation for the authenticated user.
+
+**Response `200 OK`:**
+
+```json
+{
+  "totalInterviews": 12,
+  "activeInterviews": 3,
+  "upcomingInterviews": 2,
+  "completedInterviews": 7,
+  "interviewsByStatus": {
+    "SCHEDULED": 3,
+    "COMPLETED": 7,
+    "CANCELLED": 2
+  }
+}
+```
+
+### GET /api/v1/interviews/{id}
+
+**Response `200 OK`:** `InterviewResponse` with `roundNumber`, `status`, `outcome`, scheduling fields.
+
+### PUT /api/v1/interviews/{id}
+
+Update scheduling details (title, time, meeting link, etc.).
+
+### PATCH /api/v1/interviews/{id}/status
+
+Body: `{ "status": "COMPLETED" }`. Status values: `SCHEDULED`, `COMPLETED`, `CANCELLED`, `RESCHEDULED`, `NO_SHOW`.
+
+### PATCH /api/v1/interviews/{id}/outcome
+
+Body: `{ "outcome": "PASSED" }`. Outcome values: `PENDING`, `PASSED`, `FAILED`, `PENDING_DECISION`.
+
+### PUT /api/v1/interviews/{id}/retrospective
+
+Upsert post-interview retrospective notes.
+
+**Request body:**
+
+```json
+{
+  "whatWentWell": "Clear communication on trade-offs",
+  "whatToImprove": "More structured STAR answers",
+  "questionsAsked": "Design a rate limiter",
+  "selfRating": 4,
+  "followUpActions": "Review Redis sliding window"
+}
+```
+
+### GET /api/v1/interviews/{id}/retrospective
+
+**Response `200 OK`:** `RetrospectiveResponse` or `404` if none exists.
+
+### DELETE /api/v1/interviews/{id}
+
+Returns `204 No Content`.
+
+**Common errors:**
+
+| Status | Cause |
+|--------|-------|
+| 404 | Interview not found, wrong owner, or invalid `applicationId` |
+| 401 | Missing or invalid JWT |
+
+---
+
 ## Enumerations
 
 ### ApplicationStatus
@@ -483,6 +671,26 @@ Metrics are computed via DB aggregation queries, not by loading all rows into me
 ### OfferStatus
 
 `PENDING`, `ACCEPTED`, `REJECTED`, `NEGOTIATING`, `EXPIRED`
+
+### ParseStatus (Resume)
+
+`NOT_PARSED`, `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`
+
+### RoundType (Interview)
+
+`PHONE_SCREEN`, `TECHNICAL`, `SYSTEM_DESIGN`, `BEHAVIORAL`, `HIRING_MANAGER`, `HR`, `ONSITE`
+
+### InterviewMode
+
+`REMOTE`, `ONSITE`, `PHONE`
+
+### InterviewStatus
+
+`SCHEDULED`, `COMPLETED`, `CANCELLED`, `RESCHEDULED`, `NO_SHOW`
+
+### InterviewOutcome
+
+`PENDING`, `PASSED`, `FAILED`, `PENDING_DECISION`
 
 ---
 
@@ -583,15 +791,17 @@ User Service does not yet have a global exception handler.
 
 ---
 
-## Planned APIs (Not Implemented)
+## Deferred APIs (not implemented)
 
-See Bruno collections under **Resume Service** and **Interview Service** for implemented endpoints. Resume create requires `storageUrl` (HTTPS URL, e.g. Google Drive link); `fileName` is optional and derived from the URL when omitted.
+- In-app notification inbox REST API
+- Admin-only management endpoints
+- Real-time email/SMS delivery webhooks
 
 ---
 
-## Bruno Collection Mapping (legacy note)
+## Bruno Collection Mapping
 
-The section below lists core requests. Resume and Interview collections are also available under `bruno/Resume Service/` and `bruno/Interview Service/`.
+Core requests plus Resume, Interview, and Copilot collections under `bruno/`.
 
 | Bruno request | Endpoint |
 |---------------|----------|
@@ -607,6 +817,8 @@ The section below lists core requests. Resume and Interview collections are also
 | Update Candidate Profile | `PUT /api/v1/users/me/profile` |
 | Create Resume | `POST /api/v1/resumes` |
 | List Resumes | `GET /api/v1/resumes` |
+| Schedule Interview | `POST /api/v1/interviews` |
+| Interview Stats | `GET /api/v1/interviews/stats` |
 | Create Conversation | `POST /api/v1/copilot/conversations` |
 | Copilot Chat (SSE) | `POST /api/v1/copilot/chat` |
 
