@@ -16,8 +16,8 @@ Track applications, referrals, offers, resumes, interview rounds, and career act
 
 | | |
 |---|---|
-| **Frontend** | [https://your-app.vercel.app](https://your-app.vercel.app) *(replace with your Vercel URL)* |
-| **API Gateway** | [https://your-api-gateway.onrender.com](https://your-api-gateway.onrender.com) *(replace with Render URL)* |
+| **Frontend** | https://careerflow-xi.vercel.app/ |
+| **API Gateway** | https://careerflow-api-gateway.onrender.com |
 
 > **Portfolio note:** The cloud demo runs core services on Render + Neon. **Resume** and **Interview** services run on the developer machine and are reached via HTTP tunnels — they require the laptop and tunnels to be active. See [Hybrid tunneling](docs/deployment.md#hybrid-tunneling).
 
