@@ -16,8 +16,8 @@ Track applications, referrals, offers, resumes, interview rounds, and career act
 
 | | |
 |---|---|
-| **Frontend** | [https://your-app.vercel.app](https://your-app.vercel.app) *(replace with your Vercel URL)* |
-| **API Gateway** | [https://your-api-gateway.onrender.com](https://your-api-gateway.onrender.com) *(replace with Render URL)* |
+| **Frontend** | https://careerflow-xi.vercel.app/ |
+| **API Gateway** | https://careerflow-api-gateway.onrender.com |
 
 > **Portfolio note:** The cloud demo runs core services on Render + Neon. **Resume** and **Interview** services run on the developer machine and are reached via HTTP tunnels — they require the laptop and tunnels to be active. See [Hybrid tunneling](docs/deployment.md#hybrid-tunneling).
 
@@ -39,8 +39,6 @@ Track applications, referrals, offers, resumes, interview rounds, and career act
 ---
 
 ## Screenshots
-
-Paste PNGs into [`docs/assets/screenshots/`](docs/assets/screenshots/README.md) using the filenames below.
 
 ### Dashboard
 
@@ -238,27 +236,3 @@ Guide: [docs/deployment.md](docs/deployment.md)
 | [roadmap.md](docs/roadmap.md) | Phase history and follow-ups |
 | [technical-debt.md](docs/technical-debt.md) | Deferred improvements |
 | [decisions/](docs/decisions/) | Architecture Decision Records |
-
----
-
-## Roadmap summary
-
-| Phase | Focus | Status |
-|-------|-------|--------|
-| 1 | Identity & User Service | ✅ |
-| 2 | Application Service | ✅ |
-| 3 | Observability & production readiness | ✅ |
-| 4 | Frontend MVP | ✅ |
-| 4.1 | Self-service registration & onboarding | ✅ |
-| 5 | Event-driven architecture (Kafka) | ✅ |
-| 6 | Resume & Interview management | ✅ |
-| 7 | AI Copilot | ✅ |
-| 8 | Deployment (CI, Docker, hybrid cloud, k8s) | ✅ portfolio scope |
-
-Follow-ups (monitoring, auto-deploy): [docs/roadmap.md](docs/roadmap.md)
-
----
-
-## License
-
-Not specified.
