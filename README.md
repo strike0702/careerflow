@@ -40,8 +40,6 @@ Track applications, referrals, offers, resumes, interview rounds, and career act
 
 ## Screenshots
 
-Paste PNGs into [`docs/assets/screenshots/`](docs/assets/screenshots/README.md) using the filenames below.
-
 ### Dashboard
 
 <!-- Add: docs/assets/screenshots/dashboard.png -->
