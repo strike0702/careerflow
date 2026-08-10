@@ -236,27 +236,3 @@ Guide: [docs/deployment.md](docs/deployment.md)
 | [roadmap.md](docs/roadmap.md) | Phase history and follow-ups |
 | [technical-debt.md](docs/technical-debt.md) | Deferred improvements |
 | [decisions/](docs/decisions/) | Architecture Decision Records |
-
----
-
-## Roadmap summary
-
-| Phase | Focus | Status |
-|-------|-------|--------|
-| 1 | Identity & User Service | ✅ |
-| 2 | Application Service | ✅ |
-| 3 | Observability & production readiness | ✅ |
-| 4 | Frontend MVP | ✅ |
-| 4.1 | Self-service registration & onboarding | ✅ |
-| 5 | Event-driven architecture (Kafka) | ✅ |
-| 6 | Resume & Interview management | ✅ |
-| 7 | AI Copilot | ✅ |
-| 8 | Deployment (CI, Docker, hybrid cloud, k8s) | ✅ portfolio scope |
-
-Follow-ups (monitoring, auto-deploy): [docs/roadmap.md](docs/roadmap.md)
-
----
-
-## License
-
-Not specified.
