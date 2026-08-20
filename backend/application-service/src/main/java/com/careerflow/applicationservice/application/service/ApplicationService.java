@@ -150,32 +150,22 @@ public class ApplicationService {
 
     @Transactional(readOnly = true)
     public DashboardResponse getDashboard(String userId) {
-        long totalApplications = applicationRepository.countByUserId(userId);
-        long activeInterviews = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.INTERVIEW);
-        long offersReceived = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.OFFERED);
-        long rejections = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.REJECTED);
-
-        long wishlistCount = applicationRepository.countByUserIdAndStatus(userId, ApplicationStatus.WISHLIST);
-        long respondedCount = applicationRepository.countByUserIdAndStatusIn(userId, RESPONSE_STATUSES);
-        long submittedCount = totalApplications - wishlistCount;
-
-        double responseRate = submittedCount > 0
-            ? (double) respondedCount / submittedCount * 100.0
-            : 0.0;
-
-        Map<ApplicationStatus, Long> applicationsByStatus = new EnumMap<>(ApplicationStatus.class);
+        Map<ApplicationStatus, Long> counts = new EnumMap<>(ApplicationStatus.class);
         for (Object[] row : applicationRepository.countGroupedByStatus(userId)) {
-            applicationsByStatus.put((ApplicationStatus) row[0], (Long) row[1]);
+            counts.put((ApplicationStatus) row[0], (Long) row[1]);
         }
 
-        return new DashboardResponse(
-            totalApplications,
-            activeInterviews,
-            offersReceived,
-            rejections,
-            responseRate,
-            applicationsByStatus
-        );
+        long total = counts.values().stream().mapToLong(Long::longValue).sum();
+        long activeInterviews = counts.getOrDefault(ApplicationStatus.INTERVIEW, 0L);
+        long offers = counts.getOrDefault(ApplicationStatus.OFFERED, 0L);
+        long rejections = counts.getOrDefault(ApplicationStatus.REJECTED, 0L);
+        long wishlist = counts.getOrDefault(ApplicationStatus.WISHLIST, 0L);
+
+        long responded = RESPONSE_STATUSES.stream().mapToLong(s -> counts.getOrDefault(s, 0L)).sum();
+        long submitted = total - wishlist;
+        double responseRate = submitted > 0 ? (double) responded / submitted * 100.0 : 0.0;
+
+        return new DashboardResponse(total, activeInterviews, offers, rejections, responseRate, counts);
     }
 
     private ReferralInfo mapReferralInfo(ReferralInfoRequest request) {
